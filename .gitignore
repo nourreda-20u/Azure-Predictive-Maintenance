@@ -11,6 +11,13 @@ venv/
 /data/raw/*
 /data/interim/*
 /data/processed/*
+source_extract.csv
+source_extract_readable.xlsx
+PdM_telemetry.csv
+PdM_errors.csv
+PdM_maint.csv
+PdM_failures.csv
+PdM_machines.csv
 !/data/raw/.gitkeep
 !/data/interim/.gitkeep
 !/data/processed/.gitkeep
