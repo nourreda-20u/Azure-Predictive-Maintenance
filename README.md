@@ -2,7 +2,7 @@
 
 A team repository for studying early industrial component-failure prediction using the Microsoft Azure Predictive Maintenance synthetic dataset. The project combines SQL Server data engineering, time-safe feature engineering, exploratory analysis, and planned scikit-learn baseline experiments.
 
-**Current status:** source ingestion and SQL data-quality work are implemented. The final binary target, temporal split, EDA, preprocessing, and model experiments remain to be completed.
+**Current status:** source ingestion and SQL data-quality work are implemented. An EDA notebook and draft target, temporal split, and train-only preprocessing workflow are available. Target/split policy remains unapproved; model experiments have not been completed.
 
 No model performance, production deployment, or business impact is claimed.
 
@@ -38,10 +38,13 @@ vw_pit_features -> source_extract_v1
 PowerShell CSV export
         |
         v
-Python EDA / preprocessing / modeling (planned)
+Python EDA / proposed target / split / preprocessing prototype
+        |
+        v
+Modeling and evaluation (planned)
 ```
 
-The implemented SQL stage produces a modeling-grain table with one row per machine-hour. The downstream target, split, and model stages follow the approved project contracts.
+The implemented SQL stage produces a modeling-grain table with one row per machine-hour. The EDA and preprocessing notebooks and helper modules are prototypes; target and split choices remain subject to the shared draft contract.
 
 ## Technology stack
 
@@ -60,7 +63,7 @@ The implemented SQL stage produces a modeling-grain table with one row per machi
 | [`docs/`](docs/) | Data dictionary, target/split protocol, handover contract, and decisions |
 | [`data/`](data/) | Local-only raw/interim/processed data directories |
 | [`reports/`](reports/) | Reviewed quality evidence and future experiment reports |
-| [`notebooks/`](notebooks/) | EDA and modeling notebooks |
+| [`notebooks/`](notebooks/) | EDA and preprocessing prototype notebooks |
 | [`src/pm/`](src/pm/) | Reusable Python contract helpers |
 | [`tests/`](tests/) | Python contract tests |
 | [`configs/`](configs/) | Experiment configuration examples |
@@ -117,11 +120,11 @@ At prediction timestamp `T`, the extract:
 
 The strict feature boundaries and export grain are detailed in [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md). The scripts retain the first 23 incomplete machine-hours and do not generate a label.
 
-## Machine learning workflow
+## EDA, labeling, and preprocessing
 
-The target remains proposed, not approved: any component failure in `(T, T+24h]`. The team must resolve horizon semantics, label eligibility, repeated failures, maintenance exclusions, and chronological split boundaries before modeling.
+[`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) checks the feature extract schema, missingness, key uniqueness, time range, and feature distributions. [`notebooks/02_preprocessing.ipynb`](notebooks/02_preprocessing.ipynb) demonstrates a proposed any-component failure label over `(T, T+24h]`, a global chronological split with a purged boundary, and train-only preprocessing in [`src/pm/labeling.py`](src/pm/labeling.py) and [`src/pm/preprocessing.py`](src/pm/preprocessing.py).
 
-Implementation of the EDA, target label, temporal split, preprocessing pipelines, and model experiments is pending. Existing contracts are in [`docs/TARGET_AND_SPLIT_SPEC.md`](docs/TARGET_AND_SPLIT_SPEC.md) and [`docs/HANDOVER_CONTRACT.md`](docs/HANDOVER_CONTRACT.md).
+The target horizon, split proportions, purge rule, repeated/simultaneous failure handling, and eligible rows remain unapproved. The code is a reproducible prototype, not an accepted project definition. See [`docs/TARGET_AND_SPLIT_SPEC.md`](docs/TARGET_AND_SPLIT_SPEC.md) and [`reports/quality_and_eda.md`](reports/quality_and_eda.md). Model training and evaluation remain future work.
 
 ## Setup and installation
 
@@ -174,8 +177,8 @@ Implemented:
 Pending:
 
 - Approved label and eligibility policy
-- EDA and preprocessing implementation
-- Chronological split manifest
+- Final review of EDA and preprocessing prototype
+- Approved chronological split manifest
 - Model training and validation
 - Reproducible model comparison
 
