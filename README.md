@@ -1,6 +1,6 @@
 # Azure Predictive Maintenance
 
-A team repository for studying early industrial component-failure prediction using the Microsoft Azure Predictive Maintenance synthetic dataset. The project combines SQL Server data engineering, time-safe feature engineering, exploratory analysis, and planned scikit-learn baseline experiments.
+A team repository for studying early industrial component-failure prediction using the Microsoft Azure Predictive Maintenance synthetic dataset. The project combines SQL Server data engineering, point-in-time feature engineering, exploratory analysis, Decision Tree, Random Forest, and SVM training pipelines, and shared comparable chronological evaluation.
 
 **Current status:** SQL Server data engineering, EDA/preprocessing, Decision Tree, Random Forest, SVM training, and shared chronological evaluation are implemented and verified. Results are documented in [`reports/final_evaluation.md`](reports/final_evaluation.md).
 

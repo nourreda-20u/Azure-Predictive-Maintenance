@@ -5,15 +5,18 @@ import time
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 import yaml
 from sklearn.kernel_approximation import Nystroem
 from sklearn.pipeline import Pipeline
-from sklearn.svm import LinearSVC, SVC
+from sklearn.svm import SVC, LinearSVC
 
 from pm.data_loader import load_modeling_splits
-from pm.evaluation import compute_row_metrics, extract_continuous_scores, select_threshold_on_val
+from pm.evaluation import (
+    compute_row_metrics,
+    extract_continuous_scores,
+    select_threshold_on_val,
+)
 from pm.preprocessing import build_svm_preprocessor
 
 
