@@ -1,4 +1,4 @@
-"""Leakage-aware preprocessing and draft chronological split helpers."""
+"""Leakage-aware preprocessing and chronological split helpers."""
 
 from collections.abc import Sequence
 from math import floor
@@ -52,7 +52,7 @@ def create_temporal_split_manifest(
     validation_fraction: float = 0.15,
     gap_hours: int = 24,
 ) -> pd.DataFrame:
-    """Create a draft global chronological manifest with a purged time gap.
+    """Create a global chronological split manifest with a purged time gap.
 
     With hourly observations and an inclusive forecast horizon, rows exactly
     ``gap_hours`` after a split cutoff are purged as well; the next included

@@ -16,7 +16,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
 
 from pm.data_loader import load_modeling_splits
-from pm.evaluation import compute_row_metrics, extract_continuous_scores, select_threshold_on_val
+from pm.evaluation import (
+    compute_row_metrics,
+    extract_continuous_scores,
+    select_threshold_on_val,
+)
 
 
 def build_tree_pipeline(estimator) -> Pipeline:

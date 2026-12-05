@@ -1,4 +1,4 @@
-"""Prototype target construction for the proposed failure-horizon label."""
+"""Target construction for the 24-hour failure-horizon label."""
 
 import numpy as np
 import pandas as pd
@@ -12,11 +12,10 @@ def create_24h_failure_labels(
     failure_time_col: str = "datetime",
     horizon_hours: int = 24,
 ) -> pd.DataFrame:
-    """Apply the proposed any-component target over ``(T, T + horizon]``.
+    """Apply the approved baseline any-component target over ``(T, T + horizon]``.
 
-    Rows without a fully observed future horizon remain unlabeled (``NaN``).
-    This function implements a draft policy; it does not constitute team
-    approval of the target or eligibility rules.
+    Rows without a fully observed future horizon remain unlabeled (``NaN``)
+    and are excluded prior to modeling (see ``docs/TARGET_AND_SPLIT_SPEC.md``).
     """
     required_observations = {machine_col, time_col}
     required_failures = {machine_col, failure_time_col}

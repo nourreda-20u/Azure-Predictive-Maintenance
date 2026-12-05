@@ -64,13 +64,13 @@ No sensor value is zero or negative. Some maxima sit far above the upper quartil
 | Grain: duplicated `(machineID, prediction_time)` | 0 |
 | Features re-computed with explicit time ranges (machines 1 to 3) | 26,214 rows checked, 0 mismatches |
 
-## 8. Unresolved questions
+## 8. Resolved policy and remaining domain notes
 
-1. Final label policy and horizon (24 hours is provisional); needs team sign-off.
-2. Eligible rows: whether to drop the first 23 hours per machine (`has_full_window = 0`) and the unlabeled final 24 hours.
-3. Strict `< T` boundary for errors and maintenance, chosen because source times are rounded to the hour; confirm with the model owners.
-4. Treatment of simultaneous failures of several components in the label.
-5. Sensor units, time zone, and the meaning of `age` are not stated in the source files.
+1. **Label policy and horizon (Resolved):** Approved for baseline study as any component failure within `(T, T+24h]` ([`docs/TARGET_AND_SPLIT_SPEC.md`](../docs/TARGET_AND_SPLIT_SPEC.md), [`docs/DECISION_LOG.md`](../docs/DECISION_LOG.md)).
+2. **Eligible rows (Resolved):** Early rows with incomplete 24h past windows (`has_full_window = 0`) are retained and handled by train-only median imputation; the 2,400 unlabeled final-24h tail rows are excluded in [`src/pm/data_loader.py`](../src/pm/data_loader.py).
+3. **Strict `< T` boundary (Resolved):** Confirmed for error counts and maintenance history to avoid same-hour leakage.
+4. **Simultaneous failures (Resolved):** Mapped to one positive machine-hour for row-level classification and grouped into one independent failure event for event-level evaluation.
+5. **Unresolved domain metadata:** Sensor units, time zone, and the meaning of `age` are not stated in the synthetic source files.
 
 ## 9. Pending items
 
