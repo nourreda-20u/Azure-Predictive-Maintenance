@@ -38,13 +38,16 @@ vw_pit_features -> source_extract_v1
 PowerShell CSV export
         |
         v
-Python EDA / proposed target / split / preprocessing prototype
+Python EDA / 24h target / 70-15-15 chronological split
         |
         v
-Modeling and evaluation (planned)
+Decision Tree, Random Forest, and SVM pipelines
+        |
+        v
+Shared comparable evaluation (val thresholding -> untouched test)
 ```
 
-The implemented SQL stage produces a modeling-grain table with one row per machine-hour. The EDA and preprocessing notebooks and helper modules are prototypes; target and split choices remain subject to the shared draft contract.
+The implemented SQL stage produces a modeling-grain table with one row per machine-hour. The Python stage applies the approved 24-hour target, 70%/15%/15% chronological split with a 24-hour purge gap, train-only preprocessing, and shared model evaluation.
 
 ## Technology stack
 
@@ -62,9 +65,9 @@ The implemented SQL stage produces a modeling-grain table with one row per machi
 | [`sql/`](sql/) | SQL Server schema, loading, validation, constraints, feature view, and export scripts |
 | [`docs/`](docs/) | Data dictionary, target/split protocol, handover contract, and decisions |
 | [`data/`](data/) | Local-only raw/interim/processed data directories |
-| [`reports/`](reports/) | Reviewed quality evidence and future experiment reports |
-| [`notebooks/`](notebooks/) | EDA and preprocessing prototype notebooks |
-| [`src/pm/`](src/pm/) | Reusable Python contract helpers |
+| [`reports/`](reports/) | SQL audit, EDA summary, experiment logs, and final evaluation reports |
+| [`notebooks/`](notebooks/) | EDA, preprocessing, modeling, and evaluation notebooks (`01`–`06`) |
+| [`src/`](src/) | Training/evaluation scripts and `src/pm/` reusable Python helpers |
 | [`tests/`](tests/) | Python contract tests |
 | [`configs/`](configs/) | Experiment configuration examples |
 | [`.github/`](.github/) | Issue/PR templates and CI |
@@ -122,9 +125,9 @@ The strict feature boundaries and export grain are detailed in [`docs/DATA_DICTI
 
 ## EDA, labeling, and preprocessing
 
-[`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) checks the feature extract schema, missingness, key uniqueness, time range, and feature distributions. [`notebooks/02_preprocessing.ipynb`](notebooks/02_preprocessing.ipynb) demonstrates a proposed any-component failure label over `(T, T+24h]`, a global chronological split with a purged boundary, and train-only preprocessing in [`src/pm/labeling.py`](src/pm/labeling.py) and [`src/pm/preprocessing.py`](src/pm/preprocessing.py).
+[`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb) checks the feature extract schema, missingness, key uniqueness, time range, and feature distributions. [`notebooks/02_preprocessing.ipynb`](notebooks/02_preprocessing.ipynb) demonstrates the any-component failure label over `(T, T+24h]`, the 70%/15%/15% global chronological split with a 24-hour purge gap, and train-only preprocessing in [`src/pm/labeling.py`](src/pm/labeling.py) and [`src/pm/preprocessing.py`](src/pm/preprocessing.py).
 
-The target horizon, split proportions, purge rule, repeated/simultaneous failure handling, and eligible rows remain unapproved. The code is a reproducible prototype, not an accepted project definition. See [`docs/TARGET_AND_SPLIT_SPEC.md`](docs/TARGET_AND_SPLIT_SPEC.md) and [`reports/quality_and_eda.md`](reports/quality_and_eda.md). Model training and evaluation remain future work.
+This target and split policy is approved for baseline study and model comparison (see [`docs/TARGET_AND_SPLIT_SPEC.md`](docs/TARGET_AND_SPLIT_SPEC.md) and [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md)). Downstream modeling and shared evaluation are implemented in [`src/train_trees.py`](src/train_trees.py), [`src/train_svm.py`](src/train_svm.py), and [`src/evaluate_models.py`](src/evaluate_models.py), with results in [`reports/final_evaluation.md`](reports/final_evaluation.md).
 
 ## Setup and installation
 
@@ -146,7 +149,11 @@ SQL Server requirements are described in [`sql/README.md`](sql/README.md). The s
 3. Update the SQL Server path in `sql/02_load.sql` if it differs from `C:\project\data\raw\`.
 4. Run `01_schema.sql` through `05_exports.sql` in order.
 5. Adjust and run `sql/export_extract.ps1` to produce `source_extract.csv`.
-6. Use the downstream notebooks or scripts after the target/split policy is approved.
+6. Run `notebooks/01_eda.ipynb` and `notebooks/02_preprocessing.ipynb` (or ensure `data/processed/ml_features.parquet` and `data/processed/split_manifest.csv` exist).
+7. Train and evaluate models from the repository root:
+   - `python src/train_trees.py`
+   - `python src/train_svm.py`
+   - `python src/evaluate_models.py`
 
 Python contract checks can be run with `pytest -q`.
 
@@ -173,14 +180,14 @@ Implemented:
 - Point-in-time sensor, error, and maintenance features
 - Feature lineage and CSV export support
 - Repository data protection instructions
+- Approved 24-hour target and 70%/15%/15% chronological split with 24-hour purge
+- Decision Tree, Random Forest, and SVM training pipelines
+- Shared comparable evaluation (validation-only thresholding, untouched test, row- and event-level metrics)
 
-Pending:
+Pending / Future Work:
 
-- Approved label and eligibility policy
-- Final review of EDA and preprocessing prototype
-- Approved chronological split manifest
-- Model training and validation
-- Reproducible model comparison
+- Holdout-machine generalization evaluation
+- Operational cost-based threshold calibration and probability calibration (beyond raw margin scores)
 
 ## Limitations and future work
 

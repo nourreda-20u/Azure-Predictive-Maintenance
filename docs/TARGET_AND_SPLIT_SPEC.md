@@ -1,15 +1,22 @@
-# Target & Split Protocol (DRAFT)
+# Target & Split Protocol
 
-Proposed binary label: any component failure in the future interval `(t, t+24h]` for each eligible machine-hour.
+**Status:** Approved for baseline study and model comparison (see [`docs/DECISION_LOG.md`](DECISION_LOG.md)).
 
-**Not approved; team sign-off is pending.** The source audit is recorded in [`reports/sql_quality_report.md`](../reports/sql_quality_report.md). Establish prediction timestamp semantics, failure/maintenance downtime exclusions, completeness of forward horizon, repeated failure-event counting, and cases of preventive maintenance. Only use error/maintenance records known at prediction time for features.
+## Target Definition
+- **Binary label:** Any component failure (`comp1`–`comp4`) in the future interval `(T, T + 24h]` for each eligible machine-hour `T`, implemented in [`src/pm/labeling.py`](../src/pm/labeling.py).
+- **Simultaneous failures:** Multiple component failures at the same `(machineID, datetime)` are treated as one positive machine-hour for row-level classification and grouped into one independent failure event for event-level evaluation.
+- **Forward-horizon completeness:** Rows without a fully observed 24-hour forward horizon remain unlabeled (`NaN`) and are excluded by [`src/pm/data_loader.py`](../src/pm/data_loader.py) (2,400 tail rows in the `test` period).
 
-Design global chronological train/validation/test cutoffs. Include a sufficient boundary gap/purge for overlapping 24-hour label horizons. Record number of independent failure events in every split. Fit imputation/scaling/selection only within training data and CV folds. Never use test data for tuning or threshold selection. Consider holdout-machine generalization only as a separate evaluation.
+## Chronological Split & Purge Policy
+- **Split strategy:** Global chronological split (`70%` train / `15%` validation / `15%` test) with a **24-hour purge gap** after each cutoff, implemented in [`src/pm/preprocessing.py`](../src/pm/preprocessing.py).
+- **Purge boundary:** Because the label horizon `(T, T + 24h]` is inclusive on the upper bound, timestamps exactly 24 hours after a cutoff are also purged so no training label overlaps the validation or test periods.
+- **Eligible split sizes:**
+  - `train`: 613,300 rows (12,543 positive, 2.05%)
+  - `val`: 129,100 rows (2,148 positive, 1.66%)
+  - `test`: 126,700 eligible rows (2,424 positive, 1.91%)
 
-## Prototype implementation (not an approved policy)
-
-`src/pm/labeling.py` implements the proposed any-component label over `(T, T + horizon]`. It leaves rows unlabeled when the complete forward horizon is not observed and treats simultaneous component failures as one positive machine-hour. This is a prototype of the draft definition above, not team approval.
-
-`src/pm/preprocessing.py` provides a global chronological manifest prototype with 70%/15% train/validation cutoffs and a 24-hour purge. With the inclusive upper label boundary, timestamps exactly 24 hours after a cutoff are also purged; for the verified hourly grid, the next included timestamp is strictly beyond the horizon. The proportions, horizon, purge policy, and whether to exclude rows with incomplete *past* sensor windows still require team sign-off.
-
-The preprocessing helper fits numeric median imputation/scaling and categorical imputation/one-hot encoding on training rows only. It rejects target/key columns in the feature list. No model training or performance evaluation is implemented by this contribution.
+## Leakage & Preprocessing Controls
+- Only error and maintenance records strictly before `T` (`datetime < T`) and sensor readings at or before `T` (`datetime <= T`) are used as features.
+- Early rows with incomplete 24-hour *past* sensor windows are retained and handled via train-only median imputation.
+- All imputation, one-hot encoding, and `StandardScaler` transformations are fitted on `train` only inside scikit-learn `Pipeline`s.
+- Decision thresholds are selected exclusively on `val`; `test` is evaluated once.
