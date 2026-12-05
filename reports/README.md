@@ -1,6 +1,6 @@
 # Reports
 
-Commit reviewed Markdown reports and small figures only. Do not commit large generated datasets or model binaries.
+Commit reviewed Markdown reports, experiment CSVs, and small figures only. Do not commit large generated datasets or model binaries.
 
 ## Current reports
 
@@ -8,5 +8,6 @@ Commit reviewed Markdown reports and small figures only. Do not commit large gen
 - [`Data_Engineering_SQL_Server.pdf`](Data_Engineering_SQL_Server.pdf) — technical PDF prepared for the Data Engineering & SQL Server deliverable.
 - [`quality_and_eda.md`](quality_and_eda.md) — evidence status, reported dataset/split figures, and limitations for EDA/preprocessing.
 - [`EDA_Data_Preprocessing.pdf`](EDA_Data_Preprocessing.pdf) — supporting EDA & Data Preprocessing deliverable.
-
-Future experiment reports should include experiment configuration, split version, metrics, limitations, and command or script inputs. No model performance is claimed until an experiment is implemented and validated.
+- [`tree_experiments.csv`](tree_experiments.csv) & [`importance_analysis.md`](importance_analysis.md) — Decision Tree / Random Forest validation experiments and permutation importance analysis.
+- [`svm_runtime_benchmark.csv`](svm_runtime_benchmark.csv) & [`svm_experiments.csv`](svm_experiments.csv) — SVM runtime feasibility profiling and Linear/Nystroem/Exact RBF validation results.
+- [`model_comparison.csv`](model_comparison.csv) & [`final_evaluation.md`](final_evaluation.md) — shared comparable evaluation across Dummy, Decision Tree, Random Forest, and SVM on validation and untouched test splits.
