@@ -1,0 +1,10 @@
+n_train_rows,variant,fit_seconds,predict_2k_seconds
+5000,linear_svc,0.248,0.017
+5000,nystroem_rbf,0.3,0.019
+5000,exact_rbf_svc,0.25,0.156
+15000,linear_svc,0.256,0.01
+15000,nystroem_rbf,0.821,0.031
+15000,exact_rbf_svc,1.04,0.238
+30000,linear_svc,0.586,0.007
+30000,nystroem_rbf,1.348,0.03
+30000,exact_rbf_svc,3.188,0.416

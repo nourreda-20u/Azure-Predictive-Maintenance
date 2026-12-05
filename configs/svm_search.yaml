@@ -1,0 +1,26 @@
+dataset_version: source_extract_v1
+prediction_horizon_hours: 24
+target: target
+split_strategy: global_chronological_24h_purge
+seed: 42
+primary_selection_metric: average_precision
+
+runtime_benchmark_sizes: [5000, 15000, 30000]
+
+linear_svm:
+  C: [0.01, 0.1, 1.0, 10.0]
+  class_weight: [balanced]
+  max_iter: 3000
+  dual: false
+
+rbf_nystroem_svm:
+  n_components: [200, 400]
+  gamma: [scale, 0.01, 0.05]
+  C: [0.1, 1.0, 10.0]
+  class_weight: [balanced]
+
+exact_rbf_svc_sample:
+  max_train_rows: 25000
+  C: [1.0, 10.0]
+  gamma: [scale, 0.05]
+  class_weight: [balanced]

@@ -1,0 +1,21 @@
+dataset_version: source_extract_v1
+prediction_horizon_hours: 24
+target: target
+split_strategy: global_chronological_24h_purge
+seed: 42
+primary_selection_metric: average_precision
+
+decision_tree:
+  criterion: entropy
+  max_depth: [4, 6, 8, 12, null]
+  min_samples_leaf: [20, 50, 100]
+  class_weight: [balanced]
+  ccp_alpha: [0.0, 0.0001, 0.0005, 0.001]
+
+random_forest:
+  n_estimators: [100, 200]
+  max_depth: [8, 12, 16]
+  min_samples_leaf: [10, 25, 50]
+  max_features: [sqrt, 0.5]
+  class_weight: [balanced_subsample]
+  n_jobs: -1
