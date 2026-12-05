@@ -2,9 +2,9 @@
 
 A team repository for studying early industrial component-failure prediction using the Microsoft Azure Predictive Maintenance synthetic dataset. The project combines SQL Server data engineering, time-safe feature engineering, exploratory analysis, and planned scikit-learn baseline experiments.
 
-**Current status:** source ingestion and SQL data-quality work are implemented. An EDA notebook and draft target, temporal split, and train-only preprocessing workflow are available. Target/split policy remains unapproved; model experiments have not been completed.
+**Current status:** SQL Server data engineering, EDA/preprocessing, Decision Tree, Random Forest, SVM training, and shared chronological evaluation are implemented and verified. Results are documented in [`reports/final_evaluation.md`](reports/final_evaluation.md).
 
-No model performance, production deployment, or business impact is claimed.
+No production deployment or business impact is claimed.
 
 ## Project overview
 

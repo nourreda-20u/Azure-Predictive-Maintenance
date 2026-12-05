@@ -11,6 +11,8 @@ venv/
 /data/raw/*
 /data/interim/*
 /data/processed/*
+/data/predictions/*
+*.egg-info/
 source_extract.csv
 source_extract_readable.xlsx
 PdM_telemetry.csv
