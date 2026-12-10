@@ -12,6 +12,7 @@ ENTRYPOINTS = (
     "pages/2_Machine_Details.py",
     "pages/3_Model_Performance.py",
     "pages/4_Maintenance_Alerts.py",
+    "pages/5_About.py",
 )
 
 

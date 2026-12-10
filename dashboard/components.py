@@ -10,6 +10,11 @@ def init_page(title: str) -> None:
     inject_styles()
 
 
+def render_page_header(title: str, subtitle: str) -> None:
+    st.markdown(f'<div class="page-title">{title}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="page-subtitle">{subtitle}</div>', unsafe_allow_html=True)
+
+
 def sync_session_defaults(df: pd.DataFrame) -> tuple[list[pd.Timestamp], list[int]]:
     timestamps = sorted(df["prediction_time"].unique().tolist())
     machines = sorted(df["machineID"].unique().tolist())
@@ -26,33 +31,69 @@ def sync_session_defaults(df: pd.DataFrame) -> tuple[list[pd.Timestamp], list[in
 
 def render_sidebar_context(meta: dict, df: pd.DataFrame) -> None:
     with st.sidebar:
-        st.markdown("### AZURE / PdM")
-        st.markdown('<span class="mode-badge">Historical replay</span>', unsafe_allow_html=True)
-        st.caption(
-            f"Model: Random Forest `{meta['model_version']}`  \n"
-            f"Frozen threshold: `{meta['threshold']:.4f}`  \n"
-            f"Horizon: `{meta['horizon_hours']}h`  \n"
-            f"Sampled machines: `{int(df['machineID'].nunique())}`"
+        st.markdown(
+            """
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-title">Azure Predictive Maintenance</div>
+                <div class="sidebar-brand-sub">Industrial Fleet Risk Analytics</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        st.divider()
-        st.caption("Synthetic source dataset. Scores reflect offline temporal Random Forest outputs, not live IoT monitoring.")
+        st.markdown(
+            f"""
+            <div class="sidebar-box">
+                <strong>Historical Replay Mode</strong><br>
+                Model: Random Forest (<code>{meta['model_version']}</code>)<br>
+                Frozen Threshold: <strong>{meta['threshold']:.4f}</strong><br>
+                Horizon: <strong>{meta['horizon_hours']}h</strong><br>
+                Sampled Fleet: <strong>{int(df['machineID'].nunique())} machines</strong>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            """
+            <div class="sidebar-box">
+                <strong>Data Scope</strong><br>
+                Synthetic Kaggle Azure PdM historical sample. Scores are offline model outputs, not live IoT streaming.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
 def render_kpi_cards(cards: list[dict]) -> None:
     cols = st.columns(len(cards))
     for col, card in zip(cols, cards):
         accent = card.get("color", COLORS["text"])
+        icon = card.get("icon", "●")
+        icon_bg = card.get("icon_bg", COLORS["light_blue"])
+        icon_color = card.get("icon_color", COLORS["primary"])
         sub = card.get("sub", "")
         col.markdown(
             f"""
             <div class="kpi-card">
-                <div class="kpi-label">{card["label"]}</div>
-                <div class="kpi-value" style="color: {accent};">{card["value"]}</div>
+                <div class="kpi-top">
+                    <div class="kpi-icon" style="background-color:{icon_bg}; color:{icon_color};">{icon}</div>
+                    <div>
+                        <div class="kpi-label">{card["label"]}</div>
+                        <div class="kpi-value" style="color:{accent};">{card["value"]}</div>
+                    </div>
+                </div>
                 <div class="kpi-sub">{sub}</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+
+
+def status_pill_html(status: str) -> str:
+    if status == "Alert":
+        return '<span class="pill-alert">Alert</span>'
+    if status == "Watchlist":
+        return '<span class="pill-watch">Watchlist</span>'
+    return '<span class="pill-below">Below Threshold</span>'
 
 
 def download_csv_button(df: pd.DataFrame, filename: str, label: str = "Download filtered CSV") -> None:

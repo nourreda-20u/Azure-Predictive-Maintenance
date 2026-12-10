@@ -92,7 +92,7 @@ pytest -q
 | [`src/pm/`](src/pm/) | Labeling, split and feature contracts, trainer, artifacts, evaluation |
 | [`src/`](src/) | Model training and evaluation entry points |
 | [`configs/`](configs/) | YAML model trial definitions |
-| [`app.py`](app.py), [`pages/`](pages/), and [`dashboard/`](dashboard/) | Five-page dark-themed Streamlit dashboard (Overview, Fleet Monitoring, Machine Diagnostics, Maintenance Alerts, Model Performance) + shared data/chart modules |
+| [`app.py`](app.py), [`pages/`](pages/), and [`dashboard/`](dashboard/) | Six-page light enterprise Streamlit dashboard with dark navy sidebar (Executive Overview, Fleet Monitoring, Machine Diagnostics, Maintenance Alerts, Model Performance, About) + shared service/charts |
 | [`reports/`](reports/) and [`figures/`](figures/) | Metrics, experiments, visual diagnostics, SHAP summary |
 | [`tests/`](tests/) | Data contracts, model compatibility, and app smoke tests |
 

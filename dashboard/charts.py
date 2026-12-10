@@ -5,56 +5,73 @@ import plotly.graph_objects as go
 from dashboard.config import COLORS
 
 
-def _style_figure(fig: go.Figure, height: int = 320) -> go.Figure:
+def _style_figure(fig: go.Figure, height: int = 310) -> go.Figure:
     fig.update_layout(
         paper_bgcolor=COLORS["card"],
         plot_bgcolor=COLORS["card"],
-        font_color=COLORS["text"],
+        font={"color": COLORS["text"], "family": "Segoe UI, sans-serif", "size": 12},
+        title={"font": {"size": 14, "color": COLORS["text"]}},
         height=height,
         margin={"l": 16, "r": 16, "t": 44, "b": 16},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1},
     )
-    fig.update_xaxes(gridcolor=COLORS["border"], zerolinecolor=COLORS["border"])
-    fig.update_yaxes(gridcolor=COLORS["border"], zerolinecolor=COLORS["border"])
+    fig.update_xaxes(gridcolor=COLORS["border"], zerolinecolor=COLORS["border"], linecolor=COLORS["border"])
+    fig.update_yaxes(gridcolor=COLORS["border"], zerolinecolor=COLORS["border"], linecolor=COLORS["border"])
     return fig
 
 
-def plot_alert_trend(trend_df: pd.DataFrame) -> go.Figure:
-    fig = go.Figure()
-    if not trend_df.empty:
-        fig.add_trace(
-            go.Scatter(
-                x=trend_df["prediction_time"],
-                y=trend_df["flagged_machines"],
-                mode="lines+markers",
-                line={"color": COLORS["primary"], "width": 2.5},
-                fill="tozeroy",
-                fillcolor="rgba(59, 130, 246, 0.14)",
-                name="Above threshold",
-            )
+def plot_risk_distribution(snapshot_df: pd.DataFrame, threshold: float) -> go.Figure:
+    fig = go.Figure(
+        data=go.Histogram(
+            x=snapshot_df["risk_score"],
+            xbins={"start": 0.0, "end": 1.0, "size": 0.05},
+            marker_color=COLORS["primary"],
+            marker_line_color="#FFFFFF",
+            marker_line_width=1,
+            name="Machines",
         )
-    fig.update_layout(title="Historical Alert Trend (Machines Above Threshold)", yaxis_title="Flagged machines")
-    fig.update_yaxes(rangemode="tozero", dtick=1)
+    )
+    fig.add_vline(
+        x=threshold,
+        line_dash="dash",
+        line_color=COLORS["alert"],
+        line_width=2,
+        annotation_text=f"Threshold ({threshold:.2f})",
+        annotation_position="top right",
+    )
+    fig.update_layout(title="Fleet Risk Distribution", xaxis_title="Risk Score", yaxis_title="Machines")
+    fig.update_xaxes(range=[0, 1.02])
+    fig.update_yaxes(dtick=1, rangemode="tozero")
     return _style_figure(fig, height=300)
 
 
-def plot_fleet_status_donut(above: int, below: int, threshold: float) -> go.Figure:
+def plot_fleet_status_donut(above: int, below: int, watchlist: int = 0) -> go.Figure:
+    if watchlist > 0:
+        labels = ["Below Threshold", "Watchlist", "Above Threshold"]
+        values = [max(below - watchlist, 0), watchlist, above]
+        colors = [COLORS["primary"], "#93C5FD", COLORS["alert"]]
+    else:
+        labels = ["Below Threshold", "Above Threshold"]
+        values = [below, above]
+        colors = [COLORS["primary"], "#93C5FD"]
+
+    total = above + below
     fig = go.Figure(
         data=[
             go.Pie(
-                labels=["Above threshold", "Below threshold"],
-                values=[above, below],
+                labels=labels,
+                values=values,
                 hole=0.62,
-                marker={"colors": [COLORS["alert"], COLORS["below"]]},
-                textinfo="value",
+                marker={"colors": colors, "line": {"color": "#FFFFFF", "width": 2}},
+                textinfo="percent",
             )
         ]
     )
     fig.update_layout(
-        title=f"Fleet Status (Frozen threshold: {threshold:.3f})",
+        title="Machine Status Distribution",
         annotations=[
             {
-                "text": f"<b>{above + below}</b><br>observed",
+                "text": f"<b>{total}</b><br>Machines",
                 "x": 0.5,
                 "y": 0.5,
                 "font_size": 14,
@@ -64,6 +81,35 @@ def plot_fleet_status_donut(above: int, below: int, threshold: float) -> go.Figu
         ],
     )
     return _style_figure(fig, height=300)
+
+
+def plot_alert_trend(trend_df: pd.DataFrame, as_rate: bool = True) -> go.Figure:
+    fig = go.Figure()
+    if not trend_df.empty:
+        if as_rate:
+            y_vals = 100.0 * trend_df["flagged_machines"] / trend_df["observed_machines"].clip(lower=1)
+            y_title = "Alert Rate (%)"
+        else:
+            y_vals = trend_df["flagged_machines"]
+            y_title = "Flagged Machines"
+        fig.add_trace(
+            go.Scatter(
+                x=trend_df["prediction_time"],
+                y=y_vals,
+                mode="lines+markers",
+                line={"color": COLORS["primary"], "width": 2.4},
+                marker={"size": 5, "color": COLORS["primary"]},
+                fill="tozeroy",
+                fillcolor="rgba(40, 103, 178, 0.12)",
+                name=y_title,
+            )
+        )
+    else:
+        y_title = "Alert Rate (%)" if as_rate else "Flagged Machines"
+
+    fig.update_layout(title="Historical Alert Trend", yaxis_title=y_title)
+    fig.update_yaxes(rangemode="tozero")
+    return _style_figure(fig, height=280)
 
 
 def plot_risk_ranking_bar(df: pd.DataFrame, threshold: float) -> go.Figure:
@@ -76,19 +122,21 @@ def plot_risk_ranking_bar(df: pd.DataFrame, threshold: float) -> go.Figure:
         orientation="h",
         color="status",
         color_discrete_map={"Alert": COLORS["alert"], "Below threshold": COLORS["primary"]},
-        title="Risk Ranking at Selected Hour",
-        labels={"risk_score": "Risk score (0–1)", "machine_label": "Machine", "status": "Status"},
+        title="Fleet Risk Ranking",
+        labels={"risk_score": "Risk Score", "machine_label": "Machine", "status": "Status"},
+        text=[f"{v:.2f}" for v in ordered["risk_score"]],
     )
-    fig.add_vline(x=threshold, line_dash="dash", line_color=COLORS["warning"], annotation_text=f"thr {threshold:.3f}")
-    fig.update_xaxes(range=[0, 1.05])
-    return _style_figure(fig, height=340)
+    fig.update_traces(textposition="outside")
+    fig.add_vline(x=threshold, line_dash="dash", line_color=COLORS["alert"], annotation_text=f"thr {threshold:.2f}")
+    fig.update_xaxes(range=[0, 1.12])
+    return _style_figure(fig, height=320)
 
 
 def plot_score_heatmap(df: pd.DataFrame, end_ts: pd.Timestamp, window_hours: int = 24) -> go.Figure:
     start_ts = end_ts - pd.Timedelta(hours=window_hours)
     window = df[(df["prediction_time"] >= start_ts) & (df["prediction_time"] <= end_ts)].copy()
     if window.empty:
-        return _style_figure(go.Figure().update_layout(title="Historical Score Heatmap (No data)"), height=340)
+        return _style_figure(go.Figure().update_layout(title="Fleet Risk Heatmap (No data)"), height=320)
 
     pivot = window.pivot(index="machineID", columns="prediction_time", values="risk_score").sort_index()
     y_labels = [f"M-{int(m)}" for m in pivot.index]
@@ -101,12 +149,12 @@ def plot_score_heatmap(df: pd.DataFrame, end_ts: pd.Timestamp, window_hours: int
             y=y_labels,
             zmin=0.0,
             zmax=1.0,
-            colorscale=[[0.0, "#111C2E"], [0.5, "#1D4ED8"], [0.72, "#F59E0B"], [1.0, "#EF4444"]],
-            colorbar={"title": "Score"},
+            colorscale=[[0.0, "#DBEAFE"], [0.45, "#60A5FA"], [0.72, "#FDE68A"], [1.0, "#DC5555"]],
+            colorbar={"title": "Risk"},
         )
     )
-    fig.update_layout(title=f"Historical Score Heatmap (Last {window_hours}h)")
-    return _style_figure(fig, height=340)
+    fig.update_layout(title=f"Fleet Risk Heatmap (Last {window_hours}h)")
+    return _style_figure(fig, height=320)
 
 
 def plot_machine_risk_trace(m_df: pd.DataFrame, threshold: float, machine_id: int) -> go.Figure:
@@ -115,15 +163,18 @@ def plot_machine_risk_trace(m_df: pd.DataFrame, threshold: float, machine_id: in
         go.Scatter(
             x=m_df["prediction_time"],
             y=m_df["risk_score"],
-            mode="lines",
-            line={"color": COLORS["primary"], "width": 2.2},
-            name="Risk score",
+            mode="lines+markers",
+            line={"color": COLORS["primary"], "width": 2.4},
+            marker={"size": 4},
+            fill="tozeroy",
+            fillcolor="rgba(40, 103, 178, 0.10)",
+            name="Risk Score",
         )
     )
-    fig.add_hline(y=threshold, line_dash="dash", line_color=COLORS["alert"], annotation_text=f"Threshold {threshold:.3f}")
-    fig.update_layout(title=f"Machine M-{machine_id} — Risk Score Over Time", yaxis_title="Risk score (0–1)")
-    fig.update_yaxes(range=[0, 1.05])
-    return _style_figure(fig, height=280)
+    fig.add_hline(y=threshold, line_dash="dash", line_color=COLORS["alert"], annotation_text=f"Threshold ({threshold:.2f})")
+    fig.update_layout(title=f"Machine M-{machine_id} — Risk Score Over Time", yaxis_title="Risk Score")
+    fig.update_yaxes(range=[0, 1.06])
+    return _style_figure(fig, height=290)
 
 
 def plot_sensor_vs_mean(m_df: pd.DataFrame, sensor: str, machine_id: int) -> go.Figure:
@@ -134,8 +185,8 @@ def plot_sensor_vs_mean(m_df: pd.DataFrame, sensor: str, machine_id: int) -> go.
             x=m_df["prediction_time"],
             y=m_df[sensor],
             mode="lines",
-            line={"color": COLORS["primary"], "width": 2},
-            name=f"{sensor} reading",
+            line={"color": COLORS["primary"], "width": 2.2},
+            name=f"{sensor.capitalize()} Reading",
         )
     )
     if mean_col in m_df.columns:
@@ -145,26 +196,76 @@ def plot_sensor_vs_mean(m_df: pd.DataFrame, sensor: str, machine_id: int) -> go.
                 y=m_df[mean_col],
                 mode="lines",
                 line={"color": COLORS["warning"], "width": 2, "dash": "dot"},
-                name="24h mean",
+                name="24h Mean",
             )
         )
-    fig.update_layout(title=f"Machine M-{machine_id} — {sensor.capitalize()} vs 24h Mean", yaxis_title="Dataset units")
-    return _style_figure(fig, height=280)
+    fig.update_layout(title=f"Machine M-{machine_id} — {sensor.capitalize()} vs 24h Mean", yaxis_title="Dataset Units")
+    return _style_figure(fig, height=290)
 
 
-def plot_model_comparison_bar(test_df: pd.DataFrame, metric: str = "pr_auc") -> go.Figure:
-    ordered = test_df.sort_values(metric, ascending=True)
-    colors = [COLORS["below"] if "Random Forest" in m else COLORS["primary"] for m in ordered["model"]]
+def plot_current_sensor_comparison(latest_row: pd.Series) -> go.Figure:
+    sensors = ["volt", "rotate", "pressure", "vibration"]
+    labels = ["Voltage", "Rotate", "Pressure", "Vibration"]
+    pct_deltas = []
+    for s in sensors:
+        cur = float(latest_row[s]) if pd.notna(latest_row.get(s)) else 0.0
+        mean_val = float(latest_row[f"{s}_mean_24h"]) if pd.notna(latest_row.get(f"{s}_mean_24h")) else 0.0
+        delta = ((cur - mean_val) / mean_val * 100.0) if mean_val != 0 else 0.0
+        pct_deltas.append(delta)
+
+    colors = [COLORS["alert"] if abs(d) >= 10 else COLORS["primary"] for d in pct_deltas]
     fig = go.Figure(
         data=go.Bar(
-            x=ordered[metric],
-            y=ordered["model"],
+            x=pct_deltas,
+            y=labels,
             orientation="h",
             marker_color=colors,
-            text=[f"{v:.4f}" for v in ordered[metric]],
+            text=[f"{d:+.1f}%" for d in pct_deltas],
             textposition="outside",
         )
     )
-    fig.update_layout(title=f"Model Comparison — {metric.upper()} (Temporal Test)", xaxis_title=metric.upper())
-    fig.update_xaxes(range=[0, 1.12])
-    return _style_figure(fig, height=300)
+    fig.add_vline(x=0, line_color=COLORS["muted"], line_width=1)
+    fig.update_layout(title="Latest Sensor Deviation vs 24h Mean (%)", xaxis_title="% Deviation from 24h Mean")
+    return _style_figure(fig, height=260)
+
+
+def plot_error_counts_trend(m_df: pd.DataFrame) -> go.Figure:
+    err_cols = [f"error{i}_count_24h" for i in range(1, 6) if f"error{i}_count_24h" in m_df.columns]
+    total_err = m_df[err_cols].sum(axis=1) if err_cols else pd.Series(0, index=m_df.index)
+    fig = go.Figure(
+        data=go.Bar(
+            x=m_df["prediction_time"],
+            y=total_err,
+            marker_color=COLORS["primary"],
+            name="24h Error Count",
+        )
+    )
+    fig.update_layout(title="Total 24h Error Counts Over Time", yaxis_title="Error Count")
+    fig.update_yaxes(rangemode="tozero")
+    return _style_figure(fig, height=260)
+
+
+def plot_grouped_model_comparison(test_df: pd.DataFrame) -> go.Figure:
+    metrics = [("pr_auc", "PR-AUC"), ("f1", "F1"), ("recall", "Recall")]
+    palette = {
+        "Random Forest": COLORS["primary"],
+        "Decision Tree": "#60A5FA",
+        "SVM": "#93C5FD",
+        "Dummy (Most Frequent)": "#CBD5E1",
+    }
+    fig = go.Figure()
+    for _, row in test_df.iterrows():
+        m_name = row["model"]
+        fig.add_trace(
+            go.Bar(
+                name=m_name,
+                x=[label for _, label in metrics],
+                y=[float(row[col]) for col, _ in metrics],
+                marker_color=palette.get(m_name, COLORS["primary"]),
+                text=[f"{float(row[col]):.3f}" for col, _ in metrics],
+                textposition="outside",
+            )
+        )
+    fig.update_layout(barmode="group", title="Model Comparison (Temporal Test)", yaxis_title="Score")
+    fig.update_yaxes(range=[0, 1.12])
+    return _style_figure(fig, height=320)

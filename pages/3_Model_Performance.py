@@ -1,8 +1,12 @@
-import pandas as pd
 import streamlit as st
 
-from dashboard.charts import plot_model_comparison_bar
-from dashboard.components import init_page, render_kpi_cards, render_sidebar_context
+from dashboard.charts import plot_grouped_model_comparison
+from dashboard.components import (
+    init_page,
+    render_kpi_cards,
+    render_page_header,
+    render_sidebar_context,
+)
 from dashboard.config import COLORS, ROC_PR_DIR, SHAP_PATH
 from dashboard.data_service import (
     get_comparison_report,
@@ -10,12 +14,14 @@ from dashboard.data_service import (
     load_dashboard_data,
 )
 
-init_page("Model Performance — Azure PdM")
+init_page("Model Performance — Azure Predictive Maintenance")
 df, meta = load_dashboard_data()
 render_sidebar_context(meta, df)
 
-st.title("05 / Offline Model Performance")
-st.caption("Published repository evaluation reports. Temporal test and 20-machine unseen holdout are separate protocols.")
+render_page_header(
+    "Model Performance",
+    "Offline evaluation metrics for the original temporal test split and the separate 20-machine unseen holdout.",
+)
 
 comp_df = get_comparison_report()
 holdout_df = get_holdout_report()
@@ -29,58 +35,108 @@ models = test_df["model"].tolist()
 default_idx = models.index("Random Forest") if "Random Forest" in models else 0
 
 c1, c2 = st.columns([1.2, 1.2])
-selected_model = c1.selectbox("Selected model (temporal test)", models, index=default_idx)
-chart_metric = c2.selectbox("Comparison chart metric", ["pr_auc", "f1", "roc_auc", "precision", "recall"], index=0)
+protocol = c1.selectbox(
+    "Evaluation Protocol",
+    ["Temporal Test (Original 100-Machine Split)", "Unseen-Machine Holdout (80 Dev / 20 Held-Out)"],
+)
+selected_model = c2.selectbox(
+    "Model",
+    models,
+    index=default_idx,
+    disabled=(protocol != "Temporal Test (Original 100-Machine Split)"),
+)
 
-row = test_df[test_df["model"] == selected_model].iloc[0]
+if protocol == "Temporal Test (Original 100-Machine Split)":
+    row = test_df[test_df["model"] == selected_model].iloc[0]
+    model_label = selected_model
+else:
+    if holdout_df.empty:
+        st.warning("`reports/machine_holdout_metrics.csv` not found.")
+        st.stop()
+    row = holdout_df.iloc[0]
+    model_label = "Random Forest (20-Machine)"
+
 render_kpi_cards(
     [
-        {"label": "PR-AUC (AP)", "value": f"{row['pr_auc'] * 100:.2f}%", "sub": "Average precision (not accuracy)", "color": COLORS["below"]},
-        {"label": "F1 score", "value": f"{row['f1'] * 100:.2f}%", "sub": f"Frozen thr: {row['threshold']:.4f}", "color": COLORS["primary"]},
-        {"label": "Recall", "value": f"{row['recall'] * 100:.2f}%", "sub": f"Precision: {row['precision'] * 100:.2f}%"},
-        {"label": "Event recall", "value": f"{row['event_recall'] * 100:.0f}%", "sub": f"{int(row['detected_events'])} / {int(row['total_failure_events'])} events"},
-        {"label": "Mean lead time", "value": f"{row['mean_lead_time_hours']:.2f}h", "sub": f"False alerts: {row['false_alerts_per_1k_hours']:.2f}/1k h"},
+        {"label": "Selected Model", "value": model_label.replace(" (Most Frequent)", ""), "sub": f"Frozen thr: {row['threshold']:.4f}", "icon": "≡"},
+        {"label": "Test PR-AUC", "value": f"{row['pr_auc']:.3f}", "sub": "Average Precision (not accuracy)", "icon": "▲", "color": COLORS["primary"]},
+        {"label": "Test F1", "value": f"{row['f1']:.3f}", "sub": f"Precision: {row['precision']:.3f}", "icon": "✓", "color": COLORS["below"], "icon_bg": COLORS["below_bg"], "icon_color": COLORS["below"]},
+        {"label": "Recall", "value": f"{row['recall']:.3f}", "sub": "Positive machine-hours", "icon": "↻"},
+        {"label": "Event Recall", "value": f"{row['event_recall']:.2f}", "sub": f"{int(row['detected_events'])} / {int(row['total_failure_events'])} events", "icon": "★"},
+        {"label": "Mean Lead Time", "value": f"{row['mean_lead_time_hours']:.1f} h", "sub": f"False alerts: {row['false_alerts_per_1k_hours']:.2f}/1k h", "icon": "⏱"},
     ]
 )
 
-left, right = st.columns([1.3, 1])
-left.plotly_chart(plot_model_comparison_bar(test_df, metric=chart_metric), use_container_width=True)
+m_left, m_right = st.columns([1.5, 1.0])
+m_left.plotly_chart(plot_grouped_model_comparison(test_df), use_container_width=True)
 
-with right:
-    st.subheader(f"{selected_model} Confusion Matrix (Test)")
-    cm_df = pd.DataFrame(
-        {
-            "Predicted Normal (0)": [int(row["tn"]), int(row["fn"])],
-            "Predicted Alert (1)": [int(row["fp"]), int(row["tp"])],
-        },
-        index=["Actual Normal (0)", "Actual Failure Risk (1)"],
+with m_right:
+    tn, fp, fn, tp = int(row["tn"]), int(row["fp"]), int(row["fn"]), int(row["tp"])
+    st.markdown(
+        f"""
+        <div class="panel-card" style="min-height: 320px;">
+            <div class="panel-title">Confusion Matrix ({model_label})</div>
+            <table class="styled-table" style="text-align:center; margin-top: 14px;">
+                <thead>
+                    <tr><th>Actual \\ Predicted</th><th style="text-align:center;">Normal (0)</th><th style="text-align:center;">Failure (1)</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Normal (0)</strong></td>
+                        <td style="background:#2867B2; color:#FFFFFF; font-weight:700; font-size:1.05rem;">{tn:,}</td>
+                        <td style="background:#E8F1FC; color:#172337; font-weight:600;">{fp:,}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Failure (1)</strong></td>
+                        <td style="background:#FEE2E2; color:#DC5555; font-weight:600;">{fn:,}</td>
+                        <td style="background:#93C5FD; color:#172337; font-weight:700; font-size:1.05rem;">{tp:,}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="kpi-sub" style="margin-top: 12px;">Row-level counts at frozen validation threshold ({row['threshold']:.4f}).</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
-    st.dataframe(cm_df, use_container_width=True)
-
-st.subheader("Full Temporal Test Comparison")
-st.dataframe(test_df, use_container_width=True, hide_index=True)
-
-if not holdout_df.empty:
-    st.subheader("Separate Unseen-Machine Holdout (80 Dev / 20 Held-Out Machines)")
-    st.caption("Trained on 80 development machines and evaluated on 20 unseen machines in the test period (separate from the 100-machine temporal test above).")
-    st.dataframe(holdout_df, use_container_width=True, hide_index=True)
 
 roc_img = ROC_PR_DIR / "roc_curves_test.png"
 pr_img = ROC_PR_DIR / "pr_curves_test.png"
-cm_img = ROC_PR_DIR / "confusion_matrices_test.png"
+c_pr, c_roc = st.columns(2)
+if pr_img.is_file():
+    c_pr.image(str(pr_img), caption="Precision-Recall Curves (Temporal Test)", use_container_width=True)
+if roc_img.is_file():
+    c_roc.image(str(roc_img), caption="ROC Curves (Temporal Test)", use_container_width=True)
 
-with st.expander("Published Evaluation Curves & Global SHAP", expanded=False):
-    col_a, col_b = st.columns(2)
-    if roc_img.is_file():
-        col_a.image(str(roc_img), caption="ROC Curves (Test)", use_container_width=True)
-    if pr_img.is_file():
-        col_b.image(str(pr_img), caption="Precision-Recall Curves (Test)", use_container_width=True)
-    if cm_img.is_file():
-        st.image(str(cm_img), caption="Confusion Matrices (Test)", use_container_width=True)
-    if SHAP_PATH.is_file():
-        st.image(str(SHAP_PATH), caption="Global SHAP Summary (300-row Test Sample)", use_container_width=True)
+b_left, b_right = st.columns([1.45, 1.0])
+with b_left:
+    st.subheader("Evaluation Summary (Temporal Test)")
+    st.dataframe(
+        test_df[["model", "pr_auc", "roc_auc", "f1", "recall", "precision", "event_recall", "mean_lead_time_hours"]],
+        use_container_width=True,
+        hide_index=True,
+    )
+    if not holdout_df.empty:
+        st.subheader("Separate 20-Machine Unseen Holdout")
+        st.dataframe(
+            holdout_df[["protocol", "pr_auc", "roc_auc", "f1", "recall", "precision", "event_recall", "mean_lead_time_hours"]],
+            use_container_width=True,
+            hide_index=True,
+        )
 
-st.info(
-    "PR-AUC is not accuracy. All results come from the synthetic Kaggle Azure Predictive Maintenance dataset "
-    "with no external industrial validation."
-)
+with b_right:
+    st.markdown(
+        """
+        <div class="panel-card">
+            <div class="panel-title">Interpretation Notes</div>
+            <div class="priority-row"><div><span class="priority-num">1</span>Random Forest leads on the temporal test split (PR-AUC 0.985, F1 0.952) and holds 0.977 PR-AUC on 20 unseen machines.</div></div>
+            <div class="priority-row"><div><span class="priority-num">2</span>PR-AUC (Average Precision) is the primary metric under ~1.9% positive prevalence — it is not accuracy.</div></div>
+            <div class="priority-row"><div><span class="priority-num">3</span>Event Recall of 1.00 reflects at least one alert in the 24h warning window before each eligible failure event.</div></div>
+            <div class="kpi-sub" style="margin-top: 10px;">Synthetic Kaggle dataset; no external industrial validation is claimed.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+if SHAP_PATH.is_file():
+    with st.expander("Global SHAP Feature Influence (300-Row Balanced Test Sample)", expanded=False):
+        st.image(str(SHAP_PATH), use_container_width=True)

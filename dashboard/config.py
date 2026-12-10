@@ -11,15 +11,21 @@ SHAP_PATH = REPO_ROOT / "figures" / "shap_summary_rf.png"
 ROC_PR_DIR = REPO_ROOT / "figures" / "roc_pr_confusion"
 
 COLORS = {
-    "bg": "#0B1120",
-    "card": "#111C2E",
-    "border": "#1E293B",
-    "primary": "#3B82F6",
-    "below": "#22C55E",
-    "warning": "#F59E0B",
-    "alert": "#EF4444",
-    "text": "#F8FAFC",
-    "muted": "#94A3B8",
+    "navy": "#142338",
+    "navy_secondary": "#1C2E45",
+    "primary": "#2867B2",
+    "light_blue": "#E8F1FC",
+    "bg": "#F3F6FB",
+    "card": "#FFFFFF",
+    "text": "#172337",
+    "muted": "#64748B",
+    "border": "#E2E8F0",
+    "alert": "#DC5555",
+    "alert_bg": "#FEE2E2",
+    "warning": "#D99A35",
+    "warning_bg": "#FEF3C7",
+    "below": "#299B72",
+    "below_bg": "#DCFCE7",
 }
 
 SENSORS = ("volt", "rotate", "pressure", "vibration")
