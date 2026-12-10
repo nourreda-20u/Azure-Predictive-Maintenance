@@ -58,7 +58,7 @@ streamlit run app.py
 ### Deploy on Streamlit Community Cloud
 
 1. Open [share.streamlit.io](https://share.streamlit.io) and connect this repository.
-2. Select branch `v2-engineering` (or `main` after merging) and entry point `app.py`.
+2. Select branch `main` and entry point `app.py`.
 3. The app reads `models/best_random_forest.joblib`, `models/best_random_forest_metadata.json`, and `demo_data/sample_features.parquet` directly without requiring a live SQL Server instance.
 
 ## Documentation & Reports

@@ -70,10 +70,10 @@ def validate_chronological_splits(
         raise ValueError("Train, validation, and test splits must all be non-empty")
 
     gap = pd.Timedelta(hours=min_gap_hours)
-    if val_df["prediction_time"].min() - train_df["prediction_time"].max() < gap:
-        raise ValueError(f"Validation split must start at least {min_gap_hours}h after train")
-    if test_df["prediction_time"].min() - val_df["prediction_time"].max() < gap:
-        raise ValueError(f"Test split must start at least {min_gap_hours}h after validation")
+    if val_df["prediction_time"].min() - train_df["prediction_time"].max() <= gap:
+        raise ValueError(f"Validation split must start strictly more than {min_gap_hours}h after train")
+    if test_df["prediction_time"].min() - val_df["prediction_time"].max() <= gap:
+        raise ValueError(f"Test split must start strictly more than {min_gap_hours}h after validation")
 
 
 def load_modeling_splits(
