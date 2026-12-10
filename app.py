@@ -1,66 +1,86 @@
-import sys
-from pathlib import Path
-
-import pandas as pd
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-
-from pm.trainer import load_artifact, predict_with_artifact
-
-MODEL_PATH = Path("models/best_random_forest.joblib")
-SAMPLE_PATH = Path("demo_data/sample_features.parquet")
-
-st.set_page_config(page_title="Azure Predictive Maintenance", layout="wide")
-
-
-@st.cache_resource
-def get_model():
-    return load_artifact(MODEL_PATH)
-
-
-@st.cache_data
-def get_sample_data():
-    df = pd.read_parquet(SAMPLE_PATH)
-    df["prediction_time"] = pd.to_datetime(df["prediction_time"])
-    return df
-
-
-st.title("Azure Predictive Maintenance — V2 Historical Sample Demo")
-st.caption(
-    "Historical replay using the standard temporal Random Forest (`rf_02`) trained on the original chronological split. "
-    "This is a historical sample demo, not unseen-machine inference or live industrial monitoring."
+from dashboard.charts import plot_alert_trend, plot_fleet_status_donut
+from dashboard.components import (
+    init_page,
+    render_kpi_cards,
+    render_sidebar_context,
+    sync_session_defaults,
+)
+from dashboard.config import COLORS, HISTORY_WINDOWS
+from dashboard.data_service import (
+    compute_alert_trend,
+    compute_snapshot_kpis,
+    load_dashboard_data,
+    rank_inspection_queue,
 )
 
-if not MODEL_PATH.is_file() or not SAMPLE_PATH.is_file():
-    st.error("Required model artifact or demo sample file is missing.")
-    st.stop()
+init_page("Executive Overview — Azure PdM")
+df, meta = load_dashboard_data()
+timestamps, _ = sync_session_defaults(df)
+render_sidebar_context(meta, df)
 
-pipeline, meta = get_model()
-df = get_sample_data()
-if df.empty:
-    st.error("Demo sample dataset is empty.")
-    st.stop()
+st.title("Executive Overview")
+st.caption("Fleet intelligence / 24-hour failure risk prediction — synthetic historical sample replay.")
 
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Model Version", meta["model_version"])
-col2.metric("Prediction Horizon", f"{meta['horizon_hours']}h")
-col3.metric("Frozen Threshold", f"{meta['threshold']:.4f}")
-col4.metric("Sample Machines", int(df["machineID"].nunique()))
+c_ts, c_win = st.columns([2, 1])
+selected_ts = c_ts.select_slider(
+    "Observation timestamp",
+    options=timestamps,
+    value=st.session_state["selected_ts"],
+    format_func=lambda t: t.strftime("%Y-%m-%d %H:%M"),
+)
+st.session_state["selected_ts"] = selected_ts
+window_label = c_win.selectbox("History window", list(HISTORY_WINDOWS.keys()), index=0)
+window_hours = HISTORY_WINDOWS[window_label]
 
-st.subheader("Quick Single-Timestamp Check")
-timestamps = sorted(df["prediction_time"].unique())
-selected_ts = st.select_slider("Select observation timestamp", options=timestamps, value=timestamps[-1])
+snapshot = df[df["prediction_time"] == selected_ts].copy()
+kpis = compute_snapshot_kpis(snapshot, meta["horizon_hours"])
 
-slice_df = df[df["prediction_time"] == selected_ts].copy()
-scores, alerts = predict_with_artifact(pipeline, meta, slice_df)
-slice_df["risk_score"] = scores
-slice_df["alert"] = alerts
+render_kpi_cards(
+    [
+        {"label": "Observed machines", "value": str(kpis["observed"]), "sub": "Historical snapshot"},
+        {"label": "Above threshold", "value": str(kpis["above"]), "sub": "Inspection priority", "color": COLORS["alert"]},
+        {"label": "Below threshold", "value": str(kpis["below"]), "sub": "Not a safety guarantee", "color": COLORS["below"]},
+        {"label": "Alert rate", "value": kpis["alert_rate_str"], "sub": f"{kpis['above']} / {kpis['observed']} observed"},
+        {"label": "Highest score", "value": kpis["highest_score_str"], "sub": kpis["highest_machine"], "color": COLORS["primary"]},
+        {"label": "Prediction horizon", "value": f"{kpis['horizon_hours']}h", "sub": "Model metadata"},
+    ]
+)
 
-st.metric("Machines Flagged at Selected Hour", int(slice_df["alert"].sum()))
-st.dataframe(
-    slice_df[["machineID", "prediction_time", "risk_score", "alert", "volt", "rotate", "pressure", "vibration"]]
-    .sort_values("risk_score", ascending=False),
+trend_df = compute_alert_trend(df, selected_ts, window_hours=window_hours)
+col_left, col_right = st.columns([1.6, 1])
+col_left.plotly_chart(plot_alert_trend(trend_df), use_container_width=True)
+col_right.plotly_chart(
+    plot_fleet_status_donut(kpis["above"], kpis["below"], meta["threshold"]),
     use_container_width=True,
-    hide_index=True,
 )
+
+ranked = rank_inspection_queue(snapshot, alerts_only=False)
+top5 = ranked.head(5).copy()
+top5["machine"] = top5["machineID"].apply(lambda m: f"M-{int(m)}")
+
+q_left, q_right = st.columns([1.4, 1])
+with q_left:
+    st.subheader("Inspection Priorities (Top 5 at Selected Hour)")
+    st.dataframe(
+        top5[["rank", "machine", "risk_score", "status", "suggested_action"]],
+        use_container_width=True,
+        hide_index=True,
+    )
+
+with q_right:
+    st.subheader("Next Action Guidance")
+    flagged = ranked[ranked["alert"] == 1].head(3)
+    if flagged.empty:
+        guidance = "No sampled machines exceed the frozen alert threshold at this hour. Continue routine monitoring."
+    else:
+        lines = [
+            f"{i}. Inspect **M-{int(r['machineID'])}** (score `{r['risk_score']:.3f}`) — review sensor traces and maintenance history."
+            for i, (_, r) in enumerate(flagged.iterrows(), start=1)
+        ]
+        guidance = "<br>".join(lines)
+    st.markdown(
+        f'<div class="guidance-box">{guidance}<br><br><small>Risk scores are threshold-based model outputs, not confirmed failures.</small></div>',
+        unsafe_allow_html=True,
+    )

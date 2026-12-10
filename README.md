@@ -69,10 +69,10 @@ The machine-holdout script uses SHAP, supplied by the optional `training` depend
 
 ## Validation
 
-GitHub Actions runs package tests and Ruff on Python 3.11. A second job installs the pinned `requirements.txt` on Python 3.12 and runs the full test suite, including smoke tests for the app and all three pages against the committed model and demo sample.
+GitHub Actions runs package tests and Ruff on Python 3.11. A second job installs the pinned `requirements.txt` on Python 3.12 and runs the full test suite, including smoke tests for all five Streamlit views (`app.py` and `pages/`) against the committed model and demo sample.
 
 ```bash
-ruff check src tests app.py pages
+ruff check src tests app.py pages dashboard
 pytest -q
 ```
 
@@ -92,7 +92,7 @@ pytest -q
 | [`src/pm/`](src/pm/) | Labeling, split and feature contracts, trainer, artifacts, evaluation |
 | [`src/`](src/) | Model training and evaluation entry points |
 | [`configs/`](configs/) | YAML model trial definitions |
-| [`app.py`](app.py) and [`pages/`](pages/) | Streamlit demo and three views |
+| [`app.py`](app.py), [`pages/`](pages/), and [`dashboard/`](dashboard/) | Five-page dark-themed Streamlit dashboard (Overview, Fleet Monitoring, Machine Diagnostics, Maintenance Alerts, Model Performance) + shared data/chart modules |
 | [`reports/`](reports/) and [`figures/`](figures/) | Metrics, experiments, visual diagnostics, SHAP summary |
 | [`tests/`](tests/) | Data contracts, model compatibility, and app smoke tests |
 

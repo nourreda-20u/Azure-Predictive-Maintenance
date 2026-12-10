@@ -1,70 +1,64 @@
-import sys
-from pathlib import Path
-
-import pandas as pd
-import plotly.express as px
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from pm.trainer import load_artifact, predict_with_artifact
-
-MODEL_PATH = Path("models/best_random_forest.joblib")
-SAMPLE_PATH = Path("demo_data/sample_features.parquet")
-
-st.set_page_config(page_title="Fleet Overview", layout="wide")
-st.title("01 / Fleet Overview")
-st.caption("Historical sample replay scored by the standard temporal Random Forest (`rf_02`).")
-
-if not MODEL_PATH.is_file() or not SAMPLE_PATH.is_file():
-    st.error("Required model artifact or demo sample file is missing.")
-    st.stop()
-
-
-@st.cache_resource
-def get_model():
-    return load_artifact(MODEL_PATH)
-
-
-@st.cache_data
-def get_scored_data():
-    pipeline, meta = get_model()
-    df = pd.read_parquet(SAMPLE_PATH)
-    df["prediction_time"] = pd.to_datetime(df["prediction_time"])
-    scores, alerts = predict_with_artifact(pipeline, meta, df)
-    df["risk_score"] = scores
-    df["alert"] = alerts
-    return df, meta
-
-
-df, meta = get_scored_data()
-if df.empty:
-    st.error("Demo sample dataset is empty.")
-    st.stop()
-
-timestamps = sorted(df["prediction_time"].unique())
-selected_ts = st.select_slider("Observation timestamp", options=timestamps, value=timestamps[-24])
-
-current = df[df["prediction_time"] == selected_ts].sort_values("risk_score", ascending=False)
-
-c1, c2, c3 = st.columns(3)
-c1.metric("Sampled Machines", int(current["machineID"].nunique()))
-c2.metric("High-Risk Alerts", int(current["alert"].sum()))
-c3.metric("Frozen Threshold", f"{meta['threshold']:.4f}")
-
-fig = px.bar(
-    current,
-    x="machineID",
-    y="risk_score",
-    color=current["alert"].map({0: "Normal", 1: "Alert"}),
-    title=f"Machine Risk Scores at {selected_ts}",
-    labels={"risk_score": "Risk Score", "color": "Status"},
+from dashboard.charts import plot_risk_ranking_bar, plot_score_heatmap
+from dashboard.components import (
+    download_csv_button,
+    init_page,
+    render_sidebar_context,
+    sync_session_defaults,
 )
-fig.add_hline(y=meta["threshold"], line_dash="dash", line_color="red")
-st.plotly_chart(fig, use_container_width=True)
+from dashboard.config import HISTORY_WINDOWS
+from dashboard.data_service import filter_fleet_snapshot, load_dashboard_data
 
-st.dataframe(
-    current[["machineID", "risk_score", "alert", "hours_since_maint_comp1", "hours_since_maint_comp2", "error1_count_24h", "error2_count_24h"]],
-    use_container_width=True,
-    hide_index=True,
+init_page("Fleet Monitoring — Azure PdM")
+df, meta = load_dashboard_data()
+timestamps, _ = sync_session_defaults(df)
+render_sidebar_context(meta, df)
+
+st.title("02 / Fleet Monitoring")
+st.caption("Compare sampled machine risk scores and locate historical alert clusters.")
+
+f1, f2, f3, f4, f5 = st.columns([2.2, 1.2, 1.2, 1.2, 1.1])
+selected_ts = f1.select_slider(
+    "Observation timestamp",
+    options=timestamps,
+    value=st.session_state["selected_ts"],
+    format_func=lambda t: t.strftime("%Y-%m-%d %H:%M"),
 )
+st.session_state["selected_ts"] = selected_ts
+machine_query = f2.text_input("Machine search", placeholder="e.g. 18 or M-18")
+status_filter = f3.selectbox("Alert status", ["All", "Alert", "Below threshold"])
+sort_by = f4.selectbox("Sort by", ["Highest risk", "Lowest risk", "Machine ID"])
+window_label = f5.selectbox("Heatmap window", list(HISTORY_WINDOWS.keys()), index=0)
+
+snapshot = df[df["prediction_time"] == selected_ts].copy()
+filtered = filter_fleet_snapshot(snapshot, machine_query=machine_query, status_filter=status_filter, sort_by=sort_by)
+
+if filtered.empty:
+    st.warning("No observations match the selected filters at this timestamp.")
+else:
+    c_left, c_right = st.columns([1.05, 1.15])
+    c_left.plotly_chart(plot_risk_ranking_bar(filtered, meta["threshold"]), use_container_width=True)
+    c_right.plotly_chart(
+        plot_score_heatmap(df, selected_ts, window_hours=HISTORY_WINDOWS[window_label]),
+        use_container_width=True,
+    )
+
+    st.subheader(f"Fleet Observations ({len(filtered)} of {len(snapshot)} sampled machines)")
+    display_cols = [
+        "rank",
+        "machineID",
+        "prediction_time",
+        "risk_score",
+        "status",
+        "volt",
+        "rotate",
+        "pressure",
+        "vibration",
+    ]
+    st.dataframe(filtered[display_cols], use_container_width=True, hide_index=True)
+    download_csv_button(
+        filtered[display_cols],
+        filename=f"fleet_snapshot_{selected_ts.strftime('%Y%m%d_%H%M')}.csv",
+        label="Download filtered CSV",
+    )
