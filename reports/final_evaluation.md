@@ -6,7 +6,7 @@
   - `train`: 613,300 rows (12,543 positive, 2.05%)
   - `val`: 129,100 rows (2,148 positive, 1.66%)
   - `test`: 126,700 rows (2,424 positive, 1.91%)
-- **Leakage controls:** Preprocessing/imputation/scaling fitted on `train` only; 24-hour purge gap between splits; decision thresholds chosen exclusively on `val` (maximizing F1); `test` evaluated once.
+- **Leakage controls:** Preprocessing fitted on `train` only; 24-hour purge gap between splits; decision thresholds saved in model metadata from `val` only; `test` evaluated once.
 
 ## Validation Results (Threshold Selection Split)
 
@@ -27,8 +27,8 @@
 | SVM                   |      0.7879 |      0.8638 |   0.8919 | 0.8776 |    0.9975 |   0.8960 | 123935 |    341 |  262 | 2162 |                    102 |               102 |         1.0000 |                22.6275 |                  23.0000 |                 341 |                      2.6914 |
 
 ## Selected Best Model: **Random Forest**
-- Selected based on highest validation PR-AUC (`Average Precision`), which is more informative than accuracy or ROC-AUC under ~2% positive class prevalence.
-- Decision threshold `0.7220` was fixed on validation before touching the test split.
+- Selected based on highest validation PR-AUC (`Average Precision`).
+- Saved validation threshold `0.7220` loaded directly from model artifact metadata.
 
 ## Error Analysis by Machine Model Cohort (Random Forest on Test)
 
@@ -45,6 +45,6 @@
 - `figures/roc_pr_confusion/confusion_matrices_val.png` & `confusion_matrices_test.png`
 
 ## Limitations & Operational Tradeoffs
-- **Missed failures vs. false alerts:** Lowering the threshold catches more failure events earlier (higher event recall and lead time) at the cost of more false-alert machine-hours.
-- **Synthetic dataset:** Results reflect the Kaggle Azure Predictive Maintenance simulation; sensor units and real-world maintenance costs are not specified.
-- **24-hour horizon:** Predictions indicate an increased risk of *any* component failing within `(T, T+24h]`, not exact failure hour or specific component diagnosis.
+- **Missed failures vs. false alerts:** Lowering the threshold catches failures earlier at the cost of more false-alert machine-hours.
+- **Synthetic dataset:** Results reflect the Kaggle Azure Predictive Maintenance simulation; sensor units and real-world maintenance costs are unspecified.
+- **24-hour horizon:** Predictions indicate elevated risk of *any* component failing within `(T, T+24h]`, not exact failure hour.

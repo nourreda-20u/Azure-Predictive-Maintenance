@@ -1,10 +1,5 @@
-"""Reproducible Decision Tree and Random Forest training on fixed chronological splits."""
-
-import json
-import time
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 import yaml
@@ -16,15 +11,10 @@ from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
 
 from pm.data_loader import load_modeling_splits
-from pm.evaluation import (
-    compute_row_metrics,
-    extract_continuous_scores,
-    select_threshold_on_val,
-)
+from pm.trainer import run_trial, save_artifact
 
 
 def build_tree_pipeline(estimator) -> Pipeline:
-    """Wrap a tree estimator with train-only median imputation."""
     return Pipeline(
         steps=[
             ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
@@ -33,128 +23,96 @@ def build_tree_pipeline(estimator) -> Pipeline:
     )
 
 
-def evaluate_candidate(name, family, params, pipeline, X_train, y_train, X_val, y_val, seed):
-    """Fit pipeline on train, score val, and return metrics + fitted pipeline."""
-    t0 = time.perf_counter()
-    pipeline.fit(X_train, y_train)
-    fit_time = time.perf_counter() - t0
-
-    t1 = time.perf_counter()
-    val_scores = extract_continuous_scores(pipeline, X_val)
-    pred_time = time.perf_counter() - t1
-
-    thr, _ = select_threshold_on_val(y_val, val_scores, metric="f1")
-    metrics = compute_row_metrics(y_val, val_scores, thr)
-    record = {
-        "experiment_id": name,
-        "model_family": family,
-        "params": json.dumps(params, sort_keys=True),
-        "seed": seed,
-        "fit_seconds": round(fit_time, 3),
-        "val_predict_seconds": round(pred_time, 3),
-        **metrics,
-    }
-    return record, pipeline, val_scores
+def load_config(path: str | Path = "configs/tree_search.yaml") -> dict:
+    cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    for key in ("seed", "prediction_horizon_hours", "decision_tree", "random_forest"):
+        if key not in cfg:
+            raise ValueError(f"Missing required key in {path}: {key}")
+    return cfg
 
 
 def main():
-    cfg_path = Path("configs/tree_search.yaml")
-    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-    seed = int(cfg.get("seed", 42))
+    cfg = load_config()
+    seed = int(cfg["seed"])
+    horizon = int(cfg["prediction_horizon_hours"])
 
-    train_df, val_df, _, feature_cols, _ = load_modeling_splits()
+    train_df, val_df, _, feature_cols, _ = load_modeling_splits(horizon_hours=horizon)
     X_train, y_train = train_df[feature_cols], train_df["target"].to_numpy()
     X_val, y_val = val_df[feature_cols], val_df["target"].to_numpy()
 
     records = []
 
-    # 1. Dummy benchmark
-    dummy_pipe = build_tree_pipeline(DummyClassifier(strategy="most_frequent"))
-    rec, _, _ = evaluate_candidate(
-        "dummy_most_frequent", "dummy", {"strategy": "most_frequent"}, dummy_pipe, X_train, y_train, X_val, y_val, seed
+    dummy_rec, _, _ = run_trial(
+        "dummy_most_frequent",
+        "dummy",
+        {"strategy": "most_frequent"},
+        build_tree_pipeline(DummyClassifier(strategy="most_frequent")),
+        X_train,
+        y_train,
+        X_val,
+        y_val,
+        seed,
     )
-    records.append(rec)
+    records.append(dummy_rec)
 
-    # 2. Decision Tree trials (entropy + pre-pruning + ccp_alpha)
-    dt_candidates = [
-        {"criterion": "entropy", "max_depth": 4, "min_samples_leaf": 50, "class_weight": "balanced", "ccp_alpha": 0.0},
-        {"criterion": "entropy", "max_depth": 6, "min_samples_leaf": 50, "class_weight": "balanced", "ccp_alpha": 0.0},
-        {"criterion": "entropy", "max_depth": 8, "min_samples_leaf": 50, "class_weight": "balanced", "ccp_alpha": 0.0},
-        {"criterion": "entropy", "max_depth": 12, "min_samples_leaf": 100, "class_weight": "balanced", "ccp_alpha": 0.0},
-        {"criterion": "entropy", "max_depth": None, "min_samples_leaf": 50, "class_weight": "balanced", "ccp_alpha": 0.0001},
-        {"criterion": "entropy", "max_depth": None, "min_samples_leaf": 50, "class_weight": "balanced", "ccp_alpha": 0.0005},
-        {"criterion": "entropy", "max_depth": 8, "min_samples_leaf": 50, "class_weight": "balanced", "ccp_alpha": 0.0001},
-    ]
-
-    best_dt_score = -1.0
-    best_dt_pipe = None
-    best_dt_scores = None
-    best_dt_id = ""
-
-    for idx, params in enumerate(dt_candidates, start=1):
+    best_dt = {"score": -1.0}
+    for trial in cfg["decision_tree"]["trials"]:
+        exp_id = trial["id"]
+        params = {k: v for k, v in trial.items() if k != "id"}
         pipe = build_tree_pipeline(DecisionTreeClassifier(random_state=seed, **params))
-        rec, fitted, val_scores = evaluate_candidate(
-            f"dt_{idx:02d}", "decision_tree", params, pipe, X_train, y_train, X_val, y_val, seed
-        )
+        rec, fitted, val_scores = run_trial(exp_id, "decision_tree", params, pipe, X_train, y_train, X_val, y_val, seed)
         records.append(rec)
-        print(f"[{rec['experiment_id']}] PR-AUC={rec['pr_auc']:.4f} ROC-AUC={rec['roc_auc']:.4f} F1={rec['f1']:.4f} ({rec['fit_seconds']}s)", flush=True)
-        if rec["pr_auc"] > best_dt_score:
-            best_dt_score = rec["pr_auc"]
-            best_dt_pipe = fitted
-            best_dt_scores = val_scores
-            best_dt_id = rec["experiment_id"]
+        print(f"[{exp_id}] PR-AUC={rec['pr_auc']:.4f} ROC-AUC={rec['roc_auc']:.4f} F1={rec['f1']:.4f} ({rec['fit_seconds']}s)", flush=True)
+        if rec["pr_auc"] > best_dt["score"]:
+            best_dt = {"score": rec["pr_auc"], "pipe": fitted, "scores": val_scores, "rec": rec}
 
-    # 3. Random Forest trials (kept fast and reproducible for 613k rows)
-    rf_candidates = [
-        {"n_estimators": 60, "max_depth": 8, "min_samples_leaf": 25, "max_features": "sqrt", "class_weight": "balanced_subsample", "n_jobs": -1},
-        {"n_estimators": 80, "max_depth": 12, "min_samples_leaf": 25, "max_features": "sqrt", "class_weight": "balanced_subsample", "n_jobs": -1},
-        {"n_estimators": 80, "max_depth": 14, "min_samples_leaf": 50, "max_features": "sqrt", "class_weight": "balanced_subsample", "n_jobs": -1},
-    ]
-
-    best_rf_score = -1.0
-    best_rf_pipe = None
-    best_rf_scores = None
-    best_rf_id = ""
-
-    for idx, params in enumerate(rf_candidates, start=1):
+    best_rf = {"score": -1.0}
+    for trial in cfg["random_forest"]["trials"]:
+        exp_id = trial["id"]
+        params = {k: v for k, v in trial.items() if k != "id"}
         pipe = build_tree_pipeline(RandomForestClassifier(random_state=seed, **params))
-        rec, fitted, val_scores = evaluate_candidate(
-            f"rf_{idx:02d}", "random_forest", params, pipe, X_train, y_train, X_val, y_val, seed
-        )
+        rec, fitted, val_scores = run_trial(exp_id, "random_forest", params, pipe, X_train, y_train, X_val, y_val, seed)
         records.append(rec)
-        print(f"[{rec['experiment_id']}] PR-AUC={rec['pr_auc']:.4f} ROC-AUC={rec['roc_auc']:.4f} F1={rec['f1']:.4f} ({rec['fit_seconds']}s)", flush=True)
-        if rec["pr_auc"] > best_rf_score:
-            best_rf_score = rec["pr_auc"]
-            best_rf_pipe = fitted
-            best_rf_scores = val_scores
-            best_rf_id = rec["experiment_id"]
+        print(f"[{exp_id}] PR-AUC={rec['pr_auc']:.4f} ROC-AUC={rec['roc_auc']:.4f} F1={rec['f1']:.4f} ({rec['fit_seconds']}s)", flush=True)
+        if rec["pr_auc"] > best_rf["score"]:
+            best_rf = {"score": rec["pr_auc"], "pipe": fitted, "scores": val_scores, "rec": rec}
 
-    # Save artifacts
     Path("reports").mkdir(parents=True, exist_ok=True)
-    Path("models").mkdir(parents=True, exist_ok=True)
     Path("data/predictions").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(records).to_csv("reports/tree_experiments.csv", index=False)
 
-    exp_df = pd.DataFrame(records)
-    exp_df.to_csv("reports/tree_experiments.csv", index=False)
-
-    joblib.dump(best_dt_pipe, "models/best_decision_tree.joblib")
-    joblib.dump(best_rf_pipe, "models/best_random_forest.joblib")
+    save_artifact(
+        best_dt["pipe"],
+        "models/best_decision_tree.joblib",
+        feature_cols=feature_cols,
+        threshold=best_dt["rec"]["threshold"],
+        model_version=best_dt["rec"]["experiment_id"],
+        seed=seed,
+        horizon_hours=horizon,
+        val_metrics={k: best_dt["rec"][k] for k in ("pr_auc", "roc_auc", "f1", "precision", "recall")},
+    )
+    save_artifact(
+        best_rf["pipe"],
+        "models/best_random_forest.joblib",
+        feature_cols=feature_cols,
+        threshold=best_rf["rec"]["threshold"],
+        model_version=best_rf["rec"]["experiment_id"],
+        seed=seed,
+        horizon_hours=horizon,
+        val_metrics={k: best_rf["rec"][k] for k in ("pr_auc", "roc_auc", "f1", "precision", "recall")},
+    )
 
     val_pred_df = val_df[["machineID", "prediction_time", "target"]].copy()
-    val_pred_df["dt_score"] = best_dt_scores
-    val_pred_df["rf_score"] = best_rf_scores
+    val_pred_df["dt_score"] = best_dt["scores"]
+    val_pred_df["rf_score"] = best_rf["scores"]
     val_pred_df.to_csv("data/predictions/tree_validation_scores.csv", index=False)
 
-    # Permutation importance on held-out validation (15k rows, 3 repeats for speed)
     rng = np.random.default_rng(seed)
-    val_sample_idx = rng.choice(len(X_val), size=min(15000, len(X_val)), replace=False)
-    X_val_sub = X_val.iloc[val_sample_idx]
-    y_val_sub = y_val[val_sample_idx]
-
+    idx = rng.choice(len(X_val), size=min(15000, len(X_val)), replace=False)
     perm_rf = permutation_importance(
-        best_rf_pipe,
-        X_val_sub,
-        y_val_sub,
+        best_rf["pipe"],
+        X_val.iloc[idx],
+        y_val[idx],
         scoring="average_precision",
         n_repeats=3,
         random_state=seed,
@@ -163,7 +121,7 @@ def main():
     rf_imp = pd.DataFrame(
         {
             "feature": feature_cols,
-            "impurity_importance": best_rf_pipe.named_steps["model"].feature_importances_,
+            "impurity_importance": best_rf["pipe"].named_steps["model"].feature_importances_,
             "perm_importance_mean": perm_rf.importances_mean,
             "perm_importance_std": perm_rf.importances_std,
         }
@@ -172,35 +130,32 @@ def main():
     dt_imp = pd.DataFrame(
         {
             "feature": feature_cols,
-            "dt_impurity_importance": best_dt_pipe.named_steps["model"].feature_importances_,
+            "dt_impurity_importance": best_dt["pipe"].named_steps["model"].feature_importances_,
         }
     ).sort_values("dt_impurity_importance", ascending=False)
 
-    top_rf = rf_imp.head(12).to_markdown(index=False)
-    top_dt = dt_imp.head(10).to_markdown(index=False)
-
     importance_md = f"""# Tree Feature Importance Analysis
 
-- **Best Decision Tree:** `{best_dt_id}` (Val PR-AUC = {best_dt_score:.4f})
-- **Best Random Forest:** `{best_rf_id}` (Val PR-AUC = {best_rf_score:.4f})
+- **Best Decision Tree:** `{best_dt['rec']['experiment_id']}` (Val PR-AUC = {best_dt['score']:.4f})
+- **Best Random Forest:** `{best_rf['rec']['experiment_id']}` (Val PR-AUC = {best_rf['score']:.4f})
 - **Permutation importance** was computed on a 15,000-row held-out validation sample using `average_precision` (3 repeats).
 
 ## Top Random Forest Features (Permutation Importance on Validation)
 
-{top_rf}
+{rf_imp.head(12).to_markdown(index=False)}
 
 ## Top Decision Tree Features (Entropy Impurity Reduction)
 
-{top_dt}
+{dt_imp.head(10).to_markdown(index=False)}
 
 ## Interpretation and Limitations
 
 - Impurity-based feature importance favors high-cardinality continuous features and is measured on training splits; permutation importance on held-out validation data gives a more honest measure of predictive contribution.
-- Correlated 24h rolling features (e.g., `volt_mean_24h` and `volt`) share importance when permuted individually, so individual permutation drops may underestimate a sensor group's total contribution.
-- Feature importance reflects association within this synthetic dataset and should not be interpreted as causal root-cause proof.
+- Correlated 24h rolling features share importance when permuted individually, so single-feature drops may underestimate a sensor group's combined contribution.
+- Feature importance reflects association within this synthetic dataset and is not causal proof.
 """
     Path("reports/importance_analysis.md").write_text(importance_md, encoding="utf-8")
-    print(f"Saved best_decision_tree ({best_dt_id}) and best_random_forest ({best_rf_id}).")
+    print(f"Saved {best_dt['rec']['experiment_id']} and {best_rf['rec']['experiment_id']} with metadata.")
 
 
 if __name__ == "__main__":

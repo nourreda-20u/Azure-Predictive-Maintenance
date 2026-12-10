@@ -1,8 +1,5 @@
-"""Shared comparable evaluation across Decision Tree, Random Forest, and SVM."""
-
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier
@@ -15,6 +12,7 @@ from pm.evaluation import (
     plot_roc_pr_confusion,
     select_threshold_on_val,
 )
+from pm.trainer import load_artifact, predict_with_artifact
 
 
 def main():
@@ -23,33 +21,34 @@ def main():
     X_val, y_val = val_df[feature_cols], val_df["target"].to_numpy()
     X_test, y_test = test_df[feature_cols], test_df["target"].to_numpy()
 
-    dummy = DummyClassifier(strategy="most_frequent")
-    dummy.fit(X_train, y_train)
+    dummy = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
+    dummy_val_scores = extract_continuous_scores(dummy, X_val)
+    dummy_thr, _ = select_threshold_on_val(y_val, dummy_val_scores, metric="f1")
 
-    models = {
-        "Dummy (Most Frequent)": dummy,
-        "Decision Tree": joblib.load("models/best_decision_tree.joblib"),
-        "Random Forest": joblib.load("models/best_random_forest.joblib"),
-        "SVM": joblib.load("models/best_svm.joblib"),
+    artifact_paths = {
+        "Decision Tree": "models/best_decision_tree.joblib",
+        "Random Forest": "models/best_random_forest.joblib",
+        "SVM": "models/best_svm.joblib",
     }
 
-    val_scores_map: dict[str, np.ndarray] = {}
-    test_scores_map: dict[str, np.ndarray] = {}
-    thresholds: dict[str, float] = {}
-    comparison_rows = []
+    val_scores_map: dict[str, np.ndarray] = {"Dummy (Most Frequent)": dummy_val_scores}
+    test_scores_map: dict[str, np.ndarray] = {"Dummy (Most Frequent)": extract_continuous_scores(dummy, X_test)}
+    thresholds: dict[str, float] = {"Dummy (Most Frequent)": dummy_thr}
 
-    for name, model in models.items():
-        val_scores = extract_continuous_scores(model, X_val)
-        thr, _ = select_threshold_on_val(y_val, val_scores, metric="f1")
-        test_scores = extract_continuous_scores(model, X_test)
-
+    for name, path in artifact_paths.items():
+        pipe, meta = load_artifact(path)
+        val_scores, _ = predict_with_artifact(pipe, meta, val_df)
+        test_scores, _ = predict_with_artifact(pipe, meta, test_df)
         val_scores_map[name] = val_scores
         test_scores_map[name] = test_scores
-        thresholds[name] = thr
+        thresholds[name] = float(meta["threshold"])
 
+    comparison_rows = []
+    for name, val_scores in val_scores_map.items():
+        thr = thresholds[name]
         for split_name, split_df, y_true, scores in [
             ("val", val_df, y_val, val_scores),
-            ("test", test_df, y_test, test_scores),
+            ("test", test_df, y_test, test_scores_map[name]),
         ]:
             row_m = compute_row_metrics(y_true, scores, thr)
             evt_m = compute_event_metrics(split_df, scores, thr, failures_df, horizon_hours=24)
@@ -59,8 +58,7 @@ def main():
     Path("reports").mkdir(parents=True, exist_ok=True)
     comp_df.to_csv("reports/model_comparison.csv", index=False)
 
-    # Plot ROC, PR, and Confusion Matrices (excluding Dummy from confusion matrix clutter or keeping all 3 trained models)
-    trained_names = ["Decision Tree", "Random Forest", "SVM"]
+    trained_names = list(artifact_paths.keys())
     plot_roc_pr_confusion(
         {k: val_scores_map[k] for k in trained_names},
         y_val,
@@ -76,13 +74,11 @@ def main():
         split_name="test",
     )
 
-    # Identify best trained model on test PR-AUC / F1 (selected via val PR-AUC)
     val_trained = comp_df[(comp_df["split"] == "val") & (comp_df["model"].isin(trained_names))]
     best_model_name = val_trained.sort_values("pr_auc", ascending=False).iloc[0]["model"]
-
-    # Error analysis by machine model type on test set for best model
     best_test_scores = test_scores_map[best_model_name]
     best_thr = thresholds[best_model_name]
+
     test_eval_df = test_df[["machineID", "prediction_time", "target", "model_model2", "model_model3", "model_model4"]].copy()
     test_eval_df["machine_model"] = np.where(
         test_eval_df["model_model2"] == 1,
@@ -124,7 +120,7 @@ def main():
   - `train`: {len(train_df):,} rows ({int(y_train.sum()):,} positive, {100*y_train.mean():.2f}%)
   - `val`: {len(val_df):,} rows ({int(y_val.sum()):,} positive, {100*y_val.mean():.2f}%)
   - `test`: {len(test_df):,} rows ({int(y_test.sum()):,} positive, {100*y_test.mean():.2f}%)
-- **Leakage controls:** Preprocessing/imputation/scaling fitted on `train` only; 24-hour purge gap between splits; decision thresholds chosen exclusively on `val` (maximizing F1); `test` evaluated once.
+- **Leakage controls:** Preprocessing fitted on `train` only; 24-hour purge gap between splits; decision thresholds saved in model metadata from `val` only; `test` evaluated once.
 
 ## Validation Results (Threshold Selection Split)
 
@@ -135,8 +131,8 @@ def main():
 {test_table}
 
 ## Selected Best Model: **{best_model_name}**
-- Selected based on highest validation PR-AUC (`Average Precision`), which is more informative than accuracy or ROC-AUC under ~2% positive class prevalence.
-- Decision threshold `{best_thr:.4f}` was fixed on validation before touching the test split.
+- Selected based on highest validation PR-AUC (`Average Precision`).
+- Saved validation threshold `{best_thr:.4f}` loaded directly from model artifact metadata.
 
 ## Error Analysis by Machine Model Cohort ({best_model_name} on Test)
 
@@ -148,13 +144,12 @@ def main():
 - `figures/roc_pr_confusion/confusion_matrices_val.png` & `confusion_matrices_test.png`
 
 ## Limitations & Operational Tradeoffs
-- **Missed failures vs. false alerts:** Lowering the threshold catches more failure events earlier (higher event recall and lead time) at the cost of more false-alert machine-hours.
-- **Synthetic dataset:** Results reflect the Kaggle Azure Predictive Maintenance simulation; sensor units and real-world maintenance costs are not specified.
-- **24-hour horizon:** Predictions indicate an increased risk of *any* component failing within `(T, T+24h]`, not exact failure hour or specific component diagnosis.
+- **Missed failures vs. false alerts:** Lowering the threshold catches failures earlier at the cost of more false-alert machine-hours.
+- **Synthetic dataset:** Results reflect the Kaggle Azure Predictive Maintenance simulation; sensor units and real-world maintenance costs are unspecified.
+- **24-hour horizon:** Predictions indicate elevated risk of *any* component failing within `(T, T+24h]`, not exact failure hour.
 """
     Path("reports/final_evaluation.md").write_text(final_md, encoding="utf-8")
-    print("Saved reports/model_comparison.csv, reports/final_evaluation.md, and figures/roc_pr_confusion/*.png")
-    print(comp_df[["model", "split", "pr_auc", "roc_auc", "f1", "precision", "recall", "event_recall", "mean_lead_time_hours"]].to_string(index=False))
+    print("Saved reports/model_comparison.csv, reports/final_evaluation.md, and figures.")
 
 
 if __name__ == "__main__":

@@ -25,6 +25,8 @@ PdM_machines.csv
 !/data/processed/.gitkeep
 /models/*
 !/models/.gitkeep
+!/models/best_random_forest.joblib
+!/models/best_random_forest_metadata.json
 *.bak
 *.bacpac
 *.mdf
