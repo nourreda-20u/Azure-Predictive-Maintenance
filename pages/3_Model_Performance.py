@@ -39,11 +39,12 @@ protocol = c1.selectbox(
     "Evaluation Protocol",
     ["Temporal Test (Original 100-Machine Split)", "Unseen-Machine Holdout (80 Dev / 20 Held-Out)"],
 )
+is_temporal = protocol == "Temporal Test (Original 100-Machine Split)"
 selected_model = c2.selectbox(
     "Model",
-    models,
-    index=default_idx,
-    disabled=(protocol != "Temporal Test (Original 100-Machine Split)"),
+    models if is_temporal else ["Random Forest"],
+    index=default_idx if is_temporal else 0,
+    disabled=not is_temporal,
 )
 
 if protocol == "Temporal Test (Original 100-Machine Split)":

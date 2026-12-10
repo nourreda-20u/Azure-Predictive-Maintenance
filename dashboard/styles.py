@@ -34,7 +34,7 @@ CUSTOM_CSS = f"""
 
 .block-container {{
     max-width: 1440px !important;
-    padding-top: 1.4rem !important;
+    padding-top: 3.2rem !important;
     padding-left: 2rem !important;
     padding-right: 2rem !important;
 }}
@@ -169,13 +169,11 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     line-height: 1.25;
 }}
 .kpi-value {{
-    font-size: 1.38rem;
+    font-size: 1.24rem;
     font-weight: 700;
     color: {COLORS["text"]};
     line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    word-break: break-word;
 }}
 .kpi-sub {{
     color: {COLORS["muted"]};
