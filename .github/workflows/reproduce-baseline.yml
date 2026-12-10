@@ -43,7 +43,9 @@ jobs:
           foreach ($script in '01_schema','02_load','03_validation','03b_constraints','04_point_in_time_features','05_exports') {
             $batch = Get-Content "sql/$script.sql" -Raw
             if ($script -eq '02_load') { $batch = "EXEC sys.sp_set_session_context @key=N'PdMRawDir', @value=N'$raw';`nGO`n" + $batch }
-            $batch | sqlcmd -S $server -C -E -b -w 1024 -o "evidence/$script.txt"
+            $inputFile = Join-Path $env:RUNNER_TEMP "$script.sql"
+            [IO.File]::WriteAllText($inputFile, $batch.TrimStart([char]0xFEFF), (New-Object Text.UTF8Encoding($false)))
+            sqlcmd -i $inputFile -S $server -C -E -b -w 1024 -o "evidence/$script.txt"
             if ($LASTEXITCODE) { Get-Content "evidence/$script.txt"; throw "SQL failed: $script" }
           }
           if (Select-String -Path evidence/03_validation.txt -Pattern '\bREVIEW\b') { throw 'Inspect failed SQL checks' }
