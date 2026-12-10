@@ -72,8 +72,8 @@ No sensor value is zero or negative. Some maxima sit far above the upper quartil
 4. **Simultaneous failures (Resolved):** Mapped to one positive machine-hour for row-level classification and grouped into one independent failure event for event-level evaluation.
 5. **Unresolved domain metadata:** Sensor units, time zone, and the meaning of `age` are not stated in the synthetic source files.
 
-## 9. Pending items
+## 9. Reproducing the audit
 
-- Paste the output of `03_validation.sql` (all PASS expected) here once confirmed.
-- Record SHA-256 checksums of the five source files (`data/checksums.txt`) and the SHA-256 of `source_extract.csv` printed by `export_extract.ps1`.
-- Acceptance test: run `01` to `05` in order on a fresh database and confirm the same counts.
+The five source CSV checksums are recorded in the [dataset instructions](../data/README.md). Compare the local inputs against those values before loading.
+
+The independent rerun is pending. On a fresh database follow the [SQL execution order](../sql/README.md), save the actual results of `03_validation.sql`, compare row and key counts with sections 1 and 7, and record the SHA-256 printed by the exporter alongside those results.
