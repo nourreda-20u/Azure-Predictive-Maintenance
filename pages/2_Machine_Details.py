@@ -75,12 +75,12 @@ render_kpi_cards(
 )
 
 r1_left, r1_right = st.columns(2)
-r1_left.plotly_chart(plot_machine_risk_trace(m_df, thr, machine_id), width="stretch")
-r1_right.plotly_chart(plot_sensor_vs_mean(m_df, sensor, machine_id), width="stretch")
+r1_left.plotly_chart(plot_machine_risk_trace(m_df, thr, machine_id), width="stretch", config={"displayModeBar": False})
+r1_right.plotly_chart(plot_sensor_vs_mean(m_df, sensor, machine_id), width="stretch", config={"displayModeBar": False})
 
 r2_left, r2_right = st.columns(2)
-r2_left.plotly_chart(plot_current_sensor_comparison(latest), width="stretch")
-r2_right.plotly_chart(plot_error_counts_trend(m_df), width="stretch")
+r2_left.plotly_chart(plot_current_sensor_comparison(latest), width="stretch", config={"displayModeBar": False})
+r2_right.plotly_chart(plot_error_counts_trend(m_df), width="stretch", config={"displayModeBar": False})
 
 def fmt_val(col: str, decimals: int = 1) -> str:
     if col not in latest.index or pd.isna(latest[col]):

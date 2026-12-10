@@ -26,18 +26,20 @@ render_page_header(
     "Compare machine risk scores, alert clusters, and operating telemetry across the sampled fleet.",
 )
 
-f1, f2, f3, f4, f5 = st.columns([2.2, 1.1, 1.1, 1.1, 1.1])
-selected_ts = f1.select_slider(
+r_ts, r_win = st.columns([2.2, 1.0])
+selected_ts = r_ts.select_slider(
     "Observation Timestamp",
     options=timestamps,
     value=st.session_state["selected_ts"],
     format_func=lambda t: t.strftime("%Y-%m-%d %H:%M"),
 )
 st.session_state["selected_ts"] = selected_ts
+window_label = r_win.selectbox("Heatmap Window", list(HISTORY_WINDOWS.keys()), index=0)
+
+f2, f3, f4 = st.columns([1.2, 1.0, 1.0])
 machine_query = f2.text_input("Machine Search", placeholder="e.g. 18 or M-18")
 status_filter = f3.selectbox("Alert Status", ["All", "Alert", "Below threshold"])
 sort_by = f4.selectbox("Sort By", ["Highest risk", "Lowest risk", "Machine ID"])
-window_label = f5.selectbox("Heatmap Window", list(HISTORY_WINDOWS.keys()), index=0)
 
 snapshot = df[df["prediction_time"] == selected_ts].copy()
 filtered = filter_fleet_snapshot(snapshot, machine_query=machine_query, status_filter=status_filter, sort_by=sort_by)
@@ -60,58 +62,25 @@ render_kpi_cards(
 if filtered.empty:
     st.warning("No observations match the selected filters at this timestamp.")
 else:
-    c1, c2, c3 = st.columns([1.15, 1.35, 0.9])
-    c1.plotly_chart(plot_risk_ranking_bar(filtered, thr), width="stretch")
+    c1, c2 = st.columns([1.05, 1.35])
+    c1.plotly_chart(plot_risk_ranking_bar(filtered, thr), width="stretch", config={"displayModeBar": False})
     heatmap_df = df[df["machineID"].isin(filtered["machineID"])]
     c2.plotly_chart(
         plot_score_heatmap(heatmap_df, selected_ts, window_hours=HISTORY_WINDOWS[window_label]),
         width="stretch",
+        config={"displayModeBar": False},
     )
-    c3.plotly_chart(
+
+    s_left, s_right = st.columns([1.0, 1.15])
+    s_left.plotly_chart(
         plot_fleet_status_donut(active_alerts, len(filtered) - active_alerts, watchlist=watchlist_n),
         width="stretch",
+        config={"displayModeBar": False},
     )
-
-    t_left, t_right = st.columns([2.2, 1.0])
-    with t_left:
-        st.subheader("Machine Risk Table")
-        display_cols = [
-            "rank",
-            "machineID",
-            "prediction_time",
-            "risk_score",
-            "status",
-            "volt",
-            "rotate",
-            "pressure",
-            "vibration",
-        ]
-        st.dataframe(
-            filtered[display_cols],
-            width="stretch",
-            hide_index=True,
-            column_config={
-                "rank": st.column_config.NumberColumn("#", format="%d"),
-                "machineID": st.column_config.NumberColumn("Machine ID", format="M-%d"),
-                "prediction_time": st.column_config.DatetimeColumn("Timestamp", format="YYYY-MM-DD HH:mm"),
-                "risk_score": st.column_config.ProgressColumn("Risk Score", min_value=0.0, max_value=1.0, format="%.3f"),
-                "status": "Status",
-                "volt": st.column_config.NumberColumn("Voltage", format="%.1f"),
-                "rotate": st.column_config.NumberColumn("Rotation", format="%.1f"),
-                "pressure": st.column_config.NumberColumn("Pressure", format="%.1f"),
-                "vibration": st.column_config.NumberColumn("Vibration", format="%.1f"),
-            },
-        )
-        download_csv_button(
-            filtered[display_cols],
-            filename=f"fleet_snapshot_{selected_ts.strftime('%Y%m%d_%H%M')}.csv",
-            label="Download Filtered CSV",
-        )
-
-    with t_right:
+    with s_right:
         st.markdown(
             f"""
-            <div class="panel-card">
+            <div class="panel-card" style="min-height: 300px;">
                 <div class="panel-title">Filtering Summary</div>
                 <div class="priority-row"><span>Timestamp</span><strong>{selected_ts.strftime('%Y-%m-%d %H:%M')}</strong></div>
                 <div class="priority-row"><span>Frozen Threshold</span><strong>{thr:.4f}</strong></div>
@@ -122,3 +91,37 @@ else:
             """,
             unsafe_allow_html=True,
         )
+
+    st.subheader("Machine Risk Table")
+    display_cols = [
+        "rank",
+        "machineID",
+        "prediction_time",
+        "risk_score",
+        "status",
+        "volt",
+        "rotate",
+        "pressure",
+        "vibration",
+    ]
+    st.dataframe(
+        filtered[display_cols],
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "rank": st.column_config.NumberColumn("#", format="%d"),
+            "machineID": st.column_config.NumberColumn("Machine ID", format="M-%d"),
+            "prediction_time": st.column_config.DatetimeColumn("Timestamp", format="YYYY-MM-DD HH:mm"),
+            "risk_score": st.column_config.ProgressColumn("Risk Score", min_value=0.0, max_value=1.0, format="%.3f"),
+            "status": "Status",
+            "volt": st.column_config.NumberColumn("Voltage", format="%.1f"),
+            "rotate": st.column_config.NumberColumn("Rotation", format="%.1f"),
+            "pressure": st.column_config.NumberColumn("Pressure", format="%.1f"),
+            "vibration": st.column_config.NumberColumn("Vibration", format="%.1f"),
+        },
+    )
+    download_csv_button(
+        filtered[display_cols],
+        filename=f"fleet_snapshot_{selected_ts.strftime('%Y%m%d_%H%M')}.csv",
+        label="Download Filtered CSV",
+    )

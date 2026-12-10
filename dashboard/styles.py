@@ -32,6 +32,13 @@ CUSTOM_CSS = f"""
     color: {COLORS["text"]};
 }}
 
+.block-container {{
+    max-width: 1440px !important;
+    padding-top: 1.4rem !important;
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
+}}
+
 /* Minimalist dark slate sidebar */
 section[data-testid="stSidebar"] {{
     background-color: {COLORS["sidebar_bg"]};
@@ -86,7 +93,7 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     flex-shrink: 0;
 }}
 
-/* Main content headers & animated cards */
+/* Main content headers */
 .page-title {{
     font-size: 1.75rem;
     font-weight: 700;
@@ -103,13 +110,24 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     animation: fadeInUp 0.35s ease-out both;
 }}
 
+/* Equal-height responsive CSS Grid for KPI cards */
+.kpi-grid {{
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+    width: 100%;
+}}
 .kpi-card {{
     background-color: {COLORS["card"]};
     border: 1px solid {COLORS["border"]};
     border-radius: 10px;
-    padding: 15px 16px;
-    margin-bottom: 12px;
-    height: 100%;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    overflow: hidden;
     animation: fadeInUp 0.35s ease-out both;
     transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }}
@@ -122,38 +140,48 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     display: flex;
     align-items: center;
     gap: 11px;
+    min-width: 0;
+}}
+.kpi-body {{
+    min-width: 0;
+    flex: 1;
 }}
 .kpi-icon {{
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: 8px;
     background-color: {COLORS["light_blue"]};
     color: {COLORS["primary"]};
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.02rem;
+    font-size: 0.98rem;
     font-weight: 700;
     flex-shrink: 0;
 }}
 .kpi-label {{
     color: {COLORS["muted"]};
-    font-size: 0.78rem;
-    font-weight: 500;
+    font-size: 0.72rem;
+    font-weight: 600;
     margin-bottom: 2px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+    line-height: 1.25;
 }}
 .kpi-value {{
-    font-size: 1.52rem;
+    font-size: 1.38rem;
     font-weight: 700;
     color: {COLORS["text"]};
-    line-height: 1.15;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }}
 .kpi-sub {{
     color: {COLORS["muted"]};
-    font-size: 0.76rem;
-    margin-top: 5px;
+    font-size: 0.75rem;
+    margin-top: 8px;
+    line-height: 1.3;
 }}
 
 .panel-card {{
@@ -162,6 +190,7 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     border-radius: 10px;
     padding: 16px 18px;
     margin-bottom: 14px;
+    overflow: hidden;
     animation: fadeInUp 0.4s ease-out both;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }}
@@ -177,56 +206,48 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     letter-spacing: -0.01em;
 }}
 
-/* Semantic pills (strictly 3-color palette) */
-.pill-alert {{
+/* Semantic pills */
+.pill-alert, .pill-below, .pill-watch, .pill-blue, .pill-best {{
     display: inline-block;
+    white-space: nowrap;
+    font-weight: 600;
+    border-radius: 999px;
+}}
+.pill-alert {{
     background-color: {COLORS["alert_bg"]};
     color: {COLORS["alert"]};
     border: 1px solid rgba(244, 63, 94, 0.28);
-    font-weight: 600;
     font-size: 0.74rem;
     padding: 2px 9px;
-    border-radius: 999px;
 }}
 .pill-below {{
-    display: inline-block;
     background-color: {COLORS["below_bg"]};
     color: {COLORS["below"]};
     border: 1px solid rgba(56, 189, 248, 0.25);
-    font-weight: 600;
     font-size: 0.74rem;
     padding: 2px 9px;
-    border-radius: 999px;
 }}
 .pill-watch {{
-    display: inline-block;
     background-color: {COLORS["warning_bg"]};
     color: {COLORS["warning"]};
     border: 1px solid rgba(245, 158, 11, 0.28);
-    font-weight: 600;
     font-size: 0.74rem;
     padding: 2px 9px;
-    border-radius: 999px;
 }}
 .pill-blue {{
-    display: inline-block;
     background-color: {COLORS["light_blue"]};
     color: {COLORS["primary"]};
     border: 1px solid rgba(56, 189, 248, 0.22);
-    font-weight: 600;
     font-size: 0.74rem;
     padding: 2px 9px;
-    border-radius: 999px;
     margin: 2px 4px 2px 0;
 }}
 .pill-best {{
-    display: inline-block;
     background-color: {COLORS["primary"]};
     color: #0B101B;
     font-weight: 700;
     font-size: 0.70rem;
     padding: 2px 8px;
-    border-radius: 999px;
     margin-left: 7px;
     vertical-align: middle;
 }}
@@ -235,9 +256,10 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 10px;
+    gap: 12px;
+    padding: 9px 6px;
     border-bottom: 1px solid {COLORS["border"]};
-    font-size: 0.87rem;
+    font-size: 0.86rem;
     color: {COLORS["text"]};
 }}
 .priority-row:last-child {{
@@ -259,34 +281,43 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     flex-shrink: 0;
 }}
 
+.table-wrap {{
+    width: 100%;
+    overflow-x: auto;
+}}
 .styled-table {{
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
 }}
 .styled-table th {{
     text-align: left;
     color: {COLORS["muted"]};
     font-weight: 600;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 9px 10px;
+    padding: 8px 10px;
     border-bottom: 1px solid {COLORS["border"]};
     background-color: rgba(11, 16, 27, 0.45);
+    white-space: nowrap;
 }}
 .styled-table td {{
-    padding: 9px 10px;
+    padding: 8px 10px;
     border-bottom: 1px solid {COLORS["border"]};
     color: {COLORS["text"]};
+    white-space: nowrap;
 }}
 .row-highlight {{
     background-color: rgba(56, 189, 248, 0.10);
     font-weight: 600;
 }}
+
+/* Adapt white-background static Matplotlib PNGs smoothly to dark surfaces */
 div[data-testid="stImage"] img {{
     border-radius: 10px;
     border: 1px solid {COLORS["border"]};
+    filter: invert(0.91) hue-rotate(180deg);
 }}
 </style>
 """

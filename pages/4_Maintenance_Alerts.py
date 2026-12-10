@@ -88,7 +88,7 @@ else:
 
 left, right = st.columns([1.45, 1.0])
 trend_df = compute_alert_trend(df, selected_ts, window_hours=HISTORY_WINDOWS[window_label])
-left.plotly_chart(plot_alert_trend(trend_df, as_rate=False), width="stretch")
+left.plotly_chart(plot_alert_trend(trend_df, as_rate=False), width="stretch", config={"displayModeBar": False})
 
 with right:
     st.markdown(

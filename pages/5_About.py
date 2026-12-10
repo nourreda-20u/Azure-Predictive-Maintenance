@@ -29,9 +29,9 @@ with c1:
         """
         <div class="panel-card">
             <div class="panel-title">Workspace Modules</div>
-            <div class="priority-row"><div><span class="priority-num">1</span><strong>Executive Overview</strong> — Fleet-wide risk summary, status distribution, and top-risk equipment at a glance.</div></div>
-            <div class="priority-row"><div><span class="priority-num">2</span><strong>Fleet Monitoring</strong> — Searchable machine table, ranked risk scores, and 24-hour risk heatmaps.</div></div>
-            <div class="priority-row"><div><span class="priority-num">3</span><strong>Machine Diagnostics</strong> — Single-machine risk trends, sensor deviations vs 24h mean, error logs, and maintenance recency.</div></div>
+            <div class="priority-row"><div><span class="priority-num">1</span><strong>Executive Overview (app)</strong> — Fleet-wide risk summary, status distribution, and top-risk equipment at a glance.</div></div>
+            <div class="priority-row"><div><span class="priority-num">2</span><strong>Fleet Overview</strong> — Searchable 100-machine table, Top-15 risk ranking, and 24-hour risk heatmaps.</div></div>
+            <div class="priority-row"><div><span class="priority-num">3</span><strong>Machine Details</strong> — Single-machine risk trends, sensor deviations vs 24h mean, error logs, and maintenance recency.</div></div>
             <div class="priority-row"><div><span class="priority-num">4</span><strong>Maintenance Alerts</strong> — Actionable queue of machines exceeding the frozen risk threshold with CSV export.</div></div>
             <div class="priority-row"><div><span class="priority-num">5</span><strong>Model Performance</strong> — Offline validation and test benchmarks comparing all candidate ML models.</div></div>
         </div>

@@ -44,28 +44,26 @@ def render_sidebar_context(meta: dict, df: pd.DataFrame) -> None:
 
 
 def render_kpi_cards(cards: list[dict]) -> None:
-    cols = st.columns(len(cards))
-    for col, card in zip(cols, cards):
+    items_html = []
+    for card in cards:
         accent = card.get("color", COLORS["text"])
         icon = card.get("icon", "●")
         icon_bg = card.get("icon_bg", COLORS["light_blue"])
         icon_color = card.get("icon_color", COLORS["primary"])
         sub = card.get("sub", "")
-        col.markdown(
-            f"""
-            <div class="kpi-card">
-                <div class="kpi-top">
-                    <div class="kpi-icon" style="background-color:{icon_bg}; color:{icon_color};">{icon}</div>
-                    <div>
-                        <div class="kpi-label">{card["label"]}</div>
-                        <div class="kpi-value" style="color:{accent};">{card["value"]}</div>
-                    </div>
-                </div>
-                <div class="kpi-sub">{sub}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        items_html.append(
+            f'<div class="kpi-card">'
+            f'<div class="kpi-top">'
+            f'<div class="kpi-icon" style="background-color:{icon_bg}; color:{icon_color};">{icon}</div>'
+            f'<div class="kpi-body">'
+            f'<div class="kpi-label">{card["label"]}</div>'
+            f'<div class="kpi-value" style="color:{accent};">{card["value"]}</div>'
+            f"</div>"
+            f"</div>"
+            f'<div class="kpi-sub">{sub}</div>'
+            f"</div>"
         )
+    st.markdown(f'<div class="kpi-grid">{"".join(items_html)}</div>', unsafe_allow_html=True)
 
 
 def status_pill_html(status: str) -> str:

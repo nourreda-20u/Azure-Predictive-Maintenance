@@ -6,18 +6,18 @@ from dashboard.config import COLORS
 
 
 def _style_figure(fig: go.Figure, height: int = 310, has_legend: bool = True) -> go.Figure:
-    bottom_margin = 58 if has_legend else 24
+    bottom_margin = 72 if has_legend else 34
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font={"color": COLORS["text"], "family": "Segoe UI, sans-serif", "size": 12},
         title={"font": {"size": 14, "color": COLORS["text"]}, "x": 0.01, "xanchor": "left", "y": 0.96, "yanchor": "top"},
         height=height,
-        margin={"l": 16, "r": 16, "t": 48, "b": bottom_margin},
+        margin={"l": 20, "r": 20, "t": 48, "b": bottom_margin},
         legend={
             "orientation": "h",
             "yanchor": "top",
-            "y": -0.22,
+            "y": -0.28,
             "xanchor": "center",
             "x": 0.5,
             "title_text": "",
@@ -56,13 +56,13 @@ def plot_risk_distribution(snapshot_df: pd.DataFrame, threshold: float) -> go.Fi
         line_dash="dash",
         line_color=COLORS["alert"],
         line_width=2,
-        annotation_text=f"Threshold ({threshold:.2f})",
+        annotation_text=f"Threshold ({threshold:.3f})",
         annotation_position="top left" if threshold >= 0.60 else "top right",
         annotation_font_color=COLORS["alert"],
     )
     fig.update_layout(title="Fleet Risk Distribution", xaxis_title="Risk Score", yaxis_title="Machines")
     fig.update_xaxes(range=[0, 1.02])
-    fig.update_yaxes(dtick=1, rangemode="tozero")
+    fig.update_yaxes(rangemode="tozero")
     return _style_figure(fig, height=300, has_legend=False)
 
 
@@ -166,11 +166,12 @@ def plot_risk_ranking_bar(df: pd.DataFrame, threshold: float, max_machines: int 
         x=threshold,
         line_dash="dash",
         line_color=COLORS["alert"],
-        annotation_text=f"thr {threshold:.2f}",
-        annotation_position="top left" if threshold >= 0.60 else "top right",
+        annotation_text=f"thr {threshold:.3f}",
+        annotation_position="bottom right" if threshold < 0.85 else "bottom left",
+        annotation_font_color=COLORS["alert"],
     )
-    fig.update_xaxes(range=[0, 1.15])
-    return _style_figure(fig, height=340, has_legend=True)
+    fig.update_xaxes(range=[0, 1.18])
+    return _style_figure(fig, height=360, has_legend=True)
 
 
 def plot_score_heatmap(df: pd.DataFrame, end_ts: pd.Timestamp, window_hours: int = 24, max_machines: int = 15) -> go.Figure:
@@ -229,7 +230,7 @@ def plot_machine_risk_trace(m_df: pd.DataFrame, threshold: float, machine_id: in
         y=threshold,
         line_dash="dash",
         line_color=COLORS["alert"],
-        annotation_text=f"Threshold ({threshold:.2f})",
+        annotation_text=f"Threshold ({threshold:.3f})",
         annotation_font_color=COLORS["alert"],
     )
     fig.update_layout(title=f"Machine M-{machine_id} — Risk Score Over Time", yaxis_title="Risk Score")
@@ -287,9 +288,11 @@ def plot_current_sensor_comparison(latest_row: pd.Series) -> go.Figure:
         )
     )
     fig.add_vline(x=0, line_color=COLORS["muted"], line_width=1)
-    fig.update_xaxes(range=[-max_abs * 1.28, max_abs * 1.28])
+    fig.update_xaxes(range=[-max_abs * 1.42, max_abs * 1.42])
     fig.update_layout(title="Latest Sensor Deviation vs 24h Mean (%)", xaxis_title="% Deviation from 24h Mean")
-    return _style_figure(fig, height=260, has_legend=False)
+    fig = _style_figure(fig, height=270, has_legend=False)
+    fig.update_layout(margin={"l": 76, "r": 24, "t": 48, "b": 42})
+    return fig
 
 
 def plot_error_counts_trend(m_df: pd.DataFrame) -> go.Figure:
@@ -326,10 +329,17 @@ def plot_grouped_model_comparison(test_df: pd.DataFrame) -> go.Figure:
                 x=[label for _, label in metrics],
                 y=[float(row[col]) for col, _ in metrics],
                 marker_color=palette.get(m_name, COLORS["primary"]),
-                text=[f"{float(row[col]):.3f}" for col, _ in metrics],
+                text=[f"{float(row[col]):.2f}" for col, _ in metrics],
                 textposition="outside",
+                textfont={"size": 10},
             )
         )
-    fig.update_layout(barmode="group", title="Model Comparison (Temporal Test)", yaxis_title="Score")
-    fig.update_yaxes(range=[0, 1.15])
+    fig.update_layout(
+        barmode="group",
+        bargap=0.24,
+        bargroupgap=0.08,
+        title="Model Comparison (Temporal Test)",
+        yaxis_title="Score",
+    )
+    fig.update_yaxes(range=[0, 1.18])
     return _style_figure(fig, height=340, has_legend=True)

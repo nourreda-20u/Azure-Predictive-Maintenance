@@ -67,32 +67,34 @@ render_kpi_cards(
     ]
 )
 
-m_left, m_right = st.columns([1.5, 1.0])
-m_left.plotly_chart(plot_grouped_model_comparison(test_df), width="stretch")
+m_left, m_right = st.columns([1.35, 1.0])
+m_left.plotly_chart(plot_grouped_model_comparison(test_df), width="stretch", config={"displayModeBar": False})
 
 with m_right:
     tn, fp, fn, tp = int(row["tn"]), int(row["fp"]), int(row["fn"]), int(row["tp"])
     st.markdown(
         f"""
-        <div class="panel-card" style="min-height: 320px;">
+        <div class="panel-card" style="min-height: 340px;">
             <div class="panel-title">Confusion Matrix ({model_label})</div>
-            <table class="styled-table" style="text-align:center; margin-top: 14px;">
-                <thead>
-                    <tr><th>Actual \\ Predicted</th><th style="text-align:center;">Normal (0)</th><th style="text-align:center;">Failure (1)</th></tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Normal (0)</strong></td>
-                        <td style="background:rgba(56, 189, 248, 0.24); color:#F1F5F9; font-weight:700; font-size:1.05rem;">{tn:,}</td>
-                        <td style="background:rgba(148, 163, 184, 0.10); color:#94A3B8; font-weight:600;">{fp:,}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Failure (1)</strong></td>
-                        <td style="background:rgba(244, 63, 94, 0.18); color:#F43F5E; font-weight:600;">{fn:,}</td>
-                        <td style="background:rgba(56, 189, 248, 0.36); color:#F1F5F9; font-weight:700; font-size:1.05rem;">{tp:,}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="table-wrap">
+                <table class="styled-table" style="text-align:center; margin-top: 14px;">
+                    <thead>
+                        <tr><th>Actual / Pred</th><th style="text-align:center;">Normal (0)</th><th style="text-align:center;">Failure (1)</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Normal (0)</strong></td>
+                            <td style="background:rgba(56, 189, 248, 0.24); color:#F1F5F9; font-weight:700; font-size:1.05rem;">{tn:,}</td>
+                            <td style="background:rgba(148, 163, 184, 0.10); color:#94A3B8; font-weight:600;">{fp:,}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Failure (1)</strong></td>
+                            <td style="background:rgba(244, 63, 94, 0.18); color:#F43F5E; font-weight:600;">{fn:,}</td>
+                            <td style="background:rgba(56, 189, 248, 0.36); color:#F1F5F9; font-weight:700; font-size:1.05rem;">{tp:,}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <div class="kpi-sub" style="margin-top: 12px;">Row-level counts at frozen validation threshold ({row['threshold']:.4f}).</div>
         </div>
         """,
@@ -107,17 +109,50 @@ if pr_img.is_file():
 if roc_img.is_file():
     c_roc.image(str(roc_img), caption="ROC Curves (Temporal Test)", width="stretch")
 
-b_left, b_right = st.columns([1.45, 1.0])
-with b_left:
-    best_model = test_df.loc[test_df["pr_auc"].idxmax(), "model"]
-    summary_rows = []
-    for _, r in test_df.iterrows():
-        is_best = r["model"] == best_model
-        row_cls = ' class="row-highlight"' if is_best else ""
-        badge = '<span class="pill-best">Best</span>' if is_best else ""
-        summary_rows.append(
-            f"<tr{row_cls}>"
-            f"<td>{r['model']}{badge}</td>"
+best_model = test_df.loc[test_df["pr_auc"].idxmax(), "model"]
+summary_rows = []
+for _, r in test_df.iterrows():
+    is_best = r["model"] == best_model
+    row_cls = ' class="row-highlight"' if is_best else ""
+    badge = '<span class="pill-best">Best</span>' if is_best else ""
+    summary_rows.append(
+        f"<tr{row_cls}>"
+        f"<td>{r['model']}{badge}</td>"
+        f"<td>{float(r['pr_auc']):.3f}</td>"
+        f"<td>{float(r['roc_auc']):.3f}</td>"
+        f"<td>{float(r['f1']):.3f}</td>"
+        f"<td>{float(r['recall']):.3f}</td>"
+        f"<td>{float(r['precision']):.3f}</td>"
+        f"<td>{float(r['event_recall']):.2f}</td>"
+        f"<td>{float(r['mean_lead_time_hours']):.1f}h</td>"
+        f"</tr>"
+    )
+st.markdown(
+    f"""
+    <div class="panel-card">
+        <div class="panel-title">Evaluation Summary (Temporal Test)</div>
+        <div class="table-wrap">
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Model</th><th>PR-AUC</th><th>ROC-AUC</th><th>F1</th>
+                        <th>Recall</th><th>Precision</th><th>Event Recall</th><th>Lead Time</th>
+                    </tr>
+                </thead>
+                <tbody>{"".join(summary_rows)}</tbody>
+            </table>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+if not holdout_df.empty:
+    holdout_rows = []
+    for _, r in holdout_df.iterrows():
+        proto_label = str(r["protocol"]).replace("80_dev_20_unseen_machines_test", "80 Dev / 20 Unseen Machines").replace("_", " ")
+        holdout_rows.append(
+            f"<tr>"
+            f"<td><strong>{proto_label}</strong></td>"
             f"<td>{float(r['pr_auc']):.3f}</td>"
             f"<td>{float(r['roc_auc']):.3f}</td>"
             f"<td>{float(r['f1']):.3f}</td>"
@@ -130,40 +165,8 @@ with b_left:
     st.markdown(
         f"""
         <div class="panel-card">
-            <div class="panel-title">Evaluation Summary (Temporal Test)</div>
-            <table class="styled-table">
-                <thead>
-                    <tr>
-                        <th>Model</th><th>PR-AUC</th><th>ROC-AUC</th><th>F1</th>
-                        <th>Recall</th><th>Precision</th><th>Event Recall</th><th>Lead Time</th>
-                    </tr>
-                </thead>
-                <tbody>{"".join(summary_rows)}</tbody>
-            </table>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    if not holdout_df.empty:
-        holdout_rows = []
-        for _, r in holdout_df.iterrows():
-            proto_label = str(r["protocol"]).replace("80_dev_20_unseen_machines_test", "80 Dev / 20 Unseen Machines").replace("_", " ")
-            holdout_rows.append(
-                f"<tr>"
-                f"<td><strong>{proto_label}</strong></td>"
-                f"<td>{float(r['pr_auc']):.3f}</td>"
-                f"<td>{float(r['roc_auc']):.3f}</td>"
-                f"<td>{float(r['f1']):.3f}</td>"
-                f"<td>{float(r['recall']):.3f}</td>"
-                f"<td>{float(r['precision']):.3f}</td>"
-                f"<td>{float(r['event_recall']):.2f}</td>"
-                f"<td>{float(r['mean_lead_time_hours']):.1f}h</td>"
-                f"</tr>"
-            )
-        st.markdown(
-            f"""
-            <div class="panel-card">
-                <div class="panel-title">Separate 20-Machine Unseen Holdout</div>
+            <div class="panel-title">Separate 20-Machine Unseen Holdout</div>
+            <div class="table-wrap">
                 <table class="styled-table">
                     <thead>
                         <tr>
@@ -174,29 +177,29 @@ with b_left:
                     <tbody>{"".join(holdout_rows)}</tbody>
                 </table>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-with b_right:
-    best_row = test_df.loc[test_df["pr_auc"].idxmax()]
-    holdout_note = (
-        f" and holds {float(holdout_df.iloc[0]['pr_auc']):.3f} PR-AUC on 20 unseen machines"
-        if not holdout_df.empty
-        else ""
-    )
-    st.markdown(
-        f"""
-        <div class="panel-card">
-            <div class="panel-title">Interpretation Notes</div>
-            <div class="priority-row"><div><span class="priority-num">1</span>{best_row['model']} leads on the temporal test split (PR-AUC {float(best_row['pr_auc']):.3f}, F1 {float(best_row['f1']):.3f}){holdout_note}.</div></div>
-            <div class="priority-row"><div><span class="priority-num">2</span>PR-AUC (Average Precision) is the primary metric under ~1.9% positive prevalence — it is not accuracy.</div></div>
-            <div class="priority-row"><div><span class="priority-num">3</span>Event Recall of {float(best_row['event_recall']):.2f} reflects at least one alert in the 24h warning window before each eligible failure event.</div></div>
-            <div class="kpi-sub" style="margin-top: 10px;">Synthetic Kaggle dataset; no external industrial validation is claimed.</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
+
+best_row = test_df.loc[test_df["pr_auc"].idxmax()]
+holdout_note = (
+    f" and holds {float(holdout_df.iloc[0]['pr_auc']):.3f} PR-AUC on 20 unseen machines"
+    if not holdout_df.empty
+    else ""
+)
+st.markdown(
+    f"""
+    <div class="panel-card">
+        <div class="panel-title">Interpretation Notes</div>
+        <div class="priority-row"><div><span class="priority-num">1</span>{best_row['model']} leads on the temporal test split (PR-AUC {float(best_row['pr_auc']):.3f}, F1 {float(best_row['f1']):.3f}){holdout_note}.</div></div>
+        <div class="priority-row"><div><span class="priority-num">2</span>PR-AUC (Average Precision) is the primary metric under ~1.9% positive prevalence — it is not accuracy.</div></div>
+        <div class="priority-row"><div><span class="priority-num">3</span>Event Recall of {float(best_row['event_recall']):.2f} reflects at least one alert in the 24h warning window before each eligible failure event.</div></div>
+        <div class="kpi-sub" style="margin-top: 10px;">Synthetic Kaggle dataset; no external industrial validation is claimed.</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 if SHAP_PATH.is_file():
     with st.expander("Global SHAP Feature Influence (300-Row Balanced Test Sample)", expanded=False):

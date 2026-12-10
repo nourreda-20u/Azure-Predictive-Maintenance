@@ -83,7 +83,7 @@ def test_fleet_monitoring_filters_reactivity():
     assert int(app.dataframe[0].value["machineID"].iloc[0]) == first_machine
 
     app.text_input[0].set_value("").run()
-    app.selectbox[0].select("Alert").run()
+    app.selectbox[1].select("Alert").run()
     assert not app.exception
     if len(app.dataframe) > 0:
         assert (app.dataframe[0].value["status"] == "Alert").all()

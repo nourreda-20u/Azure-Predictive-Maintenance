@@ -59,11 +59,12 @@ render_kpi_cards(
     ]
 )
 
-m1, m2, m3 = st.columns([1.15, 0.95, 1.05])
-m1.plotly_chart(plot_risk_distribution(snapshot, thr), width="stretch")
-m2.plotly_chart(plot_fleet_status_donut(kpis["above"], kpis["below"]), width="stretch")
+m1, m2 = st.columns([1.35, 1.0])
+m1.plotly_chart(plot_risk_distribution(snapshot, thr), width="stretch", config={"displayModeBar": False})
+m2.plotly_chart(plot_fleet_status_donut(kpis["above"], kpis["below"]), width="stretch", config={"displayModeBar": False})
 
-with m3:
+t1, t2 = st.columns([1.2, 1.0])
+with t1:
     ranked = rank_inspection_queue(snapshot, alerts_only=False)
     top5 = ranked.head(5)
     rows_html = "".join(
@@ -73,37 +74,37 @@ with m3:
     )
     st.markdown(
         f"""
-        <div class="panel-card" style="min-height: 300px;">
+        <div class="panel-card" style="min-height: 290px;">
             <div class="panel-title">Top 5 Machines by Risk Score</div>
-            <table class="styled-table">
-                <thead><tr><th>#</th><th>Machine ID</th><th>Risk Score</th><th>Status</th></tr></thead>
-                <tbody>{rows_html}</tbody>
-            </table>
+            <div class="table-wrap">
+                <table class="styled-table">
+                    <thead><tr><th>#</th><th>Machine ID</th><th>Risk Score</th><th>Status</th></tr></thead>
+                    <tbody>{rows_html}</tbody>
+                </table>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-b1, b2 = st.columns([1.35, 1.0])
-trend_df = compute_alert_trend(df, selected_ts, window_hours=window_hours)
-b1.plotly_chart(plot_alert_trend(trend_df, as_rate=True), width="stretch")
-
-with b2:
+with t2:
+    above_lbl = f"{kpis['above']} Machine" if kpis["above"] == 1 else f"{kpis['above']} Machines"
+    watch_lbl = f"{watchlist_count} Machine" if watchlist_count == 1 else f"{watchlist_count} Machines"
     st.markdown(
         f"""
-        <div class="panel-card" style="min-height: 280px;">
+        <div class="panel-card" style="min-height: 290px;">
             <div class="panel-title">Maintenance Inspection Priorities</div>
             <div class="priority-row">
                 <div><span class="priority-num">1</span>Inspect machines above threshold (&ge; {thr:.3f})</div>
-                <span class="pill-alert">{kpis['above']} Machines</span>
+                <span class="pill-alert">{above_lbl}</span>
             </div>
             <div class="priority-row">
                 <div><span class="priority-num">2</span>Review watchlist near threshold ({watchlist_low:.2f}–{thr:.2f})</div>
-                <span class="pill-blue">{watchlist_count} Machines</span>
+                <span class="pill-watch">{watch_lbl}</span>
             </div>
             <div class="priority-row">
                 <div><span class="priority-num">3</span>Check recent increases in risk score</div>
-                <span class="kpi-sub">Diagnostics</span>
+                <span class="kpi-sub">Machine Details</span>
             </div>
             <div class="priority-row">
                 <div><span class="priority-num">4</span>Review maintenance history and sensor readings</div>
@@ -113,3 +114,6 @@ with b2:
         """,
         unsafe_allow_html=True,
     )
+
+trend_df = compute_alert_trend(df, selected_ts, window_hours=window_hours)
+st.plotly_chart(plot_alert_trend(trend_df, as_rate=True), width="stretch", config={"displayModeBar": False})
