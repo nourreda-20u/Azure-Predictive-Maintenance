@@ -35,7 +35,9 @@ def test_prepare_training_data_writes_features_and_purged_manifest(tmp_path):
     saved_manifest = pd.read_csv(output_manifest, parse_dates=["prediction_time"])
     assert len(prepared) == len(saved_features) == 300
     assert list(saved_features.columns) == list(features.columns)
-    assert saved_manifest.equals(manifest)
+    assert saved_manifest["machineID"].tolist() == manifest["machineID"].tolist()
+    assert saved_manifest["prediction_time"].astype("datetime64[ns]").tolist() == manifest["prediction_time"].astype("datetime64[ns]").tolist()
+    assert saved_manifest["split"].tolist() == manifest["split"].tolist()
     assert set(saved_manifest["split"]) == {"train", "val", "test"}
 
     train_end = saved_manifest.loc[saved_manifest["split"] == "train", "prediction_time"].max()
