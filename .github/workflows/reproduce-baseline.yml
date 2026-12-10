@@ -1,0 +1,85 @@
+name: Reproduce PdM baseline
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/reproduce-baseline.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: windows-2022
+    timeout-minutes: 330
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      LOKY_MAX_CPU_COUNT: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch and verify original CSVs
+        shell: pwsh
+        run: |
+          New-Item -Type Directory -Force evidence | Out-Null
+          curl.exe --retry 3 -fLsS -o "$env:RUNNER_TEMP/pdm.zip" https://www.kaggle.com/api/v1/datasets/download/arnabbiswas1/microsoft-azure-predictive-maintenance
+          if ($LASTEXITCODE) { throw 'Dataset download failed' }
+          Expand-Archive "$env:RUNNER_TEMP/pdm.zip" data/raw -Force
+          $expected = [regex]::Matches((Get-Content data/README.md -Raw), '\x60(PdM_\w+\.csv)\x60 \| \x60([0-9A-F]{64})\x60')
+          if ($expected.Count -ne 5) { throw 'Expected five documented checksums' }
+          foreach ($match in $expected) {
+            $hash = Get-FileHash ("data/raw/" + $match.Groups[1].Value)
+            if ($hash.Hash -ne $match.Groups[2].Value) { throw "Checksum mismatch: $($hash.Path)" }
+            "$($match.Groups[1].Value) $($hash.Hash)" >> evidence/inputs.txt
+          }
+      - name: Load and audit SQL Server, export the feature table
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $server = '(localdb)\MSSQLLocalDB'
+          SqlLocalDB start MSSQLLocalDB
+          if ($LASTEXITCODE) { throw 'LocalDB startup failed' }
+          $raw = (Resolve-Path data/raw).Path.Replace("'","''")
+          foreach ($script in '01_schema','02_load','03_validation','03b_constraints','04_point_in_time_features','05_exports') {
+            $batch = Get-Content "sql/$script.sql" -Raw
+            if ($script -eq '02_load') { $batch = "EXEC sys.sp_set_session_context @key=N'PdMRawDir', @value=N'$raw';`nGO`n" + $batch }
+            $batch | sqlcmd -S $server -E -b -w 1024 -o "evidence/$script.txt"
+            if ($LASTEXITCODE) { throw "SQL failed: $script" }
+          }
+          if (Select-String -Path evidence/03_validation.txt -Pattern '\bREVIEW\b') { throw 'Inspect failed SQL checks' }
+          if (Select-String -Path evidence/02_load.txt -Pattern 'MISMATCH') { throw 'Input row counts differ' }
+          & ./sql/export_extract.ps1 -Server $server
+          (Get-FileHash data/interim/source_extract.csv).Hash > evidence/extract-sha256.txt
+      - name: Install training environment
+        run: |
+          python -m pip install -c requirements.txt -e ".[training]"
+          python -m pip freeze > evidence/environment.txt
+      - name: Build features and train
+        run: |
+          python -m pm.prepare_training_data
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python src/train_trees.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python src/train_svm.py
+      - name: Evaluate models and holdout
+        run: |
+          python src/evaluate_models.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python src/evaluate_machine_holdout.py
+      - name: Compare recorded and reproduced results
+        shell: python
+        run: |
+          import subprocess, io
+          import pandas as pd
+          for name, keys in [('model_comparison', ['model','split']), ('machine_holdout_metrics',['protocol'])]:
+              path = f'reports/{name}.csv'
+              published = pd.read_csv(io.BytesIO(subprocess.check_output(['git','show',f'HEAD:{path}']))).set_index(keys)
+              actual = pd.read_csv(path).set_index(keys)
+              delta = actual - published
+              pd.concat({'published':published,'rerun':actual,'delta':delta},axis=1).to_csv(f'evidence/{name}.csv')
+              print(delta[['pr_auc','f1','recall','event_recall']])
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-evidence
+          path: evidence/
