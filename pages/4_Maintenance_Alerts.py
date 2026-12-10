@@ -66,7 +66,20 @@ if queue.empty:
     st.info("No sampled machines exceed the frozen threshold for the current timestamp and filter.")
 else:
     export_cols = ["rank", "machineID", "prediction_time", "risk_score", "severity", "status", "suggested_action"]
-    st.dataframe(queue[export_cols], use_container_width=True, hide_index=True)
+    st.dataframe(
+        queue[export_cols],
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "rank": st.column_config.NumberColumn("#", format="%d"),
+            "machineID": st.column_config.NumberColumn("Machine ID", format="M-%d"),
+            "prediction_time": st.column_config.DatetimeColumn("Timestamp", format="YYYY-MM-DD HH:mm"),
+            "risk_score": st.column_config.ProgressColumn("Risk Score", min_value=0.0, max_value=1.0, format="%.3f"),
+            "severity": "Severity",
+            "status": "Status",
+            "suggested_action": "Suggested Action",
+        },
+    )
     download_csv_button(
         queue[export_cols],
         filename=f"inspection_queue_{selected_ts.strftime('%Y%m%d_%H%M')}.csv",
@@ -75,7 +88,7 @@ else:
 
 left, right = st.columns([1.45, 1.0])
 trend_df = compute_alert_trend(df, selected_ts, window_hours=HISTORY_WINDOWS[window_label])
-left.plotly_chart(plot_alert_trend(trend_df, as_rate=False), use_container_width=True)
+left.plotly_chart(plot_alert_trend(trend_df, as_rate=False), width="stretch")
 
 with right:
     st.markdown(

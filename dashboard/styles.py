@@ -284,6 +284,10 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     background-color: rgba(56, 189, 248, 0.10);
     font-weight: 600;
 }}
+div[data-testid="stImage"] img {{
+    border-radius: 10px;
+    border: 1px solid {COLORS["border"]};
+}}
 </style>
 """
 

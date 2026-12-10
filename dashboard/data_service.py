@@ -80,7 +80,8 @@ def load_dashboard_data() -> tuple[pd.DataFrame, dict]:
 
 
 @st.cache_data
-def load_report_csv(path_str: str) -> pd.DataFrame:
+def load_report_csv(path_str: str, mtime: float = 0.0) -> pd.DataFrame:
+    _ = mtime
     path = Path(path_str)
     if not path.is_file():
         return pd.DataFrame()
@@ -88,11 +89,13 @@ def load_report_csv(path_str: str) -> pd.DataFrame:
 
 
 def get_comparison_report() -> pd.DataFrame:
-    return load_report_csv(str(COMPARISON_PATH))
+    mtime = COMPARISON_PATH.stat().st_mtime if COMPARISON_PATH.is_file() else 0.0
+    return load_report_csv(str(COMPARISON_PATH), mtime=mtime)
 
 
 def get_holdout_report() -> pd.DataFrame:
-    return load_report_csv(str(HOLDOUT_PATH))
+    mtime = HOLDOUT_PATH.stat().st_mtime if HOLDOUT_PATH.is_file() else 0.0
+    return load_report_csv(str(HOLDOUT_PATH), mtime=mtime)
 
 
 def compute_snapshot_kpis(snapshot_df: pd.DataFrame, horizon_hours: int) -> dict:

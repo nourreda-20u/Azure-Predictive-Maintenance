@@ -60,8 +60,8 @@ render_kpi_cards(
 )
 
 m1, m2, m3 = st.columns([1.15, 0.95, 1.05])
-m1.plotly_chart(plot_risk_distribution(snapshot, thr), use_container_width=True)
-m2.plotly_chart(plot_fleet_status_donut(kpis["above"], kpis["below"]), use_container_width=True)
+m1.plotly_chart(plot_risk_distribution(snapshot, thr), width="stretch")
+m2.plotly_chart(plot_fleet_status_donut(kpis["above"], kpis["below"]), width="stretch")
 
 with m3:
     ranked = rank_inspection_queue(snapshot, alerts_only=False)
@@ -86,7 +86,7 @@ with m3:
 
 b1, b2 = st.columns([1.35, 1.0])
 trend_df = compute_alert_trend(df, selected_ts, window_hours=window_hours)
-b1.plotly_chart(plot_alert_trend(trend_df, as_rate=True), use_container_width=True)
+b1.plotly_chart(plot_alert_trend(trend_df, as_rate=True), width="stretch")
 
 with b2:
     st.markdown(

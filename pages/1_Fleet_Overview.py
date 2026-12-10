@@ -61,15 +61,15 @@ if filtered.empty:
     st.warning("No observations match the selected filters at this timestamp.")
 else:
     c1, c2, c3 = st.columns([1.15, 1.35, 0.9])
-    c1.plotly_chart(plot_risk_ranking_bar(filtered, thr), use_container_width=True)
+    c1.plotly_chart(plot_risk_ranking_bar(filtered, thr), width="stretch")
     heatmap_df = df[df["machineID"].isin(filtered["machineID"])]
     c2.plotly_chart(
         plot_score_heatmap(heatmap_df, selected_ts, window_hours=HISTORY_WINDOWS[window_label]),
-        use_container_width=True,
+        width="stretch",
     )
     c3.plotly_chart(
         plot_fleet_status_donut(active_alerts, len(filtered) - active_alerts, watchlist=watchlist_n),
-        use_container_width=True,
+        width="stretch",
     )
 
     t_left, t_right = st.columns([2.2, 1.0])
@@ -86,7 +86,22 @@ else:
             "pressure",
             "vibration",
         ]
-        st.dataframe(filtered[display_cols], use_container_width=True, hide_index=True)
+        st.dataframe(
+            filtered[display_cols],
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "rank": st.column_config.NumberColumn("#", format="%d"),
+                "machineID": st.column_config.NumberColumn("Machine ID", format="M-%d"),
+                "prediction_time": st.column_config.DatetimeColumn("Timestamp", format="YYYY-MM-DD HH:mm"),
+                "risk_score": st.column_config.ProgressColumn("Risk Score", min_value=0.0, max_value=1.0, format="%.3f"),
+                "status": "Status",
+                "volt": st.column_config.NumberColumn("Voltage", format="%.1f"),
+                "rotate": st.column_config.NumberColumn("Rotation", format="%.1f"),
+                "pressure": st.column_config.NumberColumn("Pressure", format="%.1f"),
+                "vibration": st.column_config.NumberColumn("Vibration", format="%.1f"),
+            },
+        )
         download_csv_button(
             filtered[display_cols],
             filename=f"fleet_snapshot_{selected_ts.strftime('%Y%m%d_%H%M')}.csv",

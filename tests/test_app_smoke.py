@@ -151,3 +151,10 @@ def test_maintenance_alerts_timestamp_reactivity():
     app.run()
     assert not app.exception
     assert len(app.dataframe) == 0
+
+
+def test_about_page_displays_actual_feature_count():
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
+    app.switch_page("pages/5_About.py").run()
+    assert not app.exception
+    assert "39 point-in-time signals" in _all_markdown_text(app)

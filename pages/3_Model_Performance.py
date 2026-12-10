@@ -68,7 +68,7 @@ render_kpi_cards(
 )
 
 m_left, m_right = st.columns([1.5, 1.0])
-m_left.plotly_chart(plot_grouped_model_comparison(test_df), use_container_width=True)
+m_left.plotly_chart(plot_grouped_model_comparison(test_df), width="stretch")
 
 with m_right:
     tn, fp, fn, tp = int(row["tn"]), int(row["fp"]), int(row["fn"]), int(row["tp"])
@@ -103,9 +103,9 @@ roc_img = ROC_PR_DIR / "roc_curves_test.png"
 pr_img = ROC_PR_DIR / "pr_curves_test.png"
 c_pr, c_roc = st.columns(2)
 if pr_img.is_file():
-    c_pr.image(str(pr_img), caption="Precision-Recall Curves (Temporal Test)", use_container_width=True)
+    c_pr.image(str(pr_img), caption="Precision-Recall Curves (Temporal Test)", width="stretch")
 if roc_img.is_file():
-    c_roc.image(str(roc_img), caption="ROC Curves (Temporal Test)", use_container_width=True)
+    c_roc.image(str(roc_img), caption="ROC Curves (Temporal Test)", width="stretch")
 
 b_left, b_right = st.columns([1.45, 1.0])
 with b_left:
@@ -179,13 +179,19 @@ with b_left:
         )
 
 with b_right:
+    best_row = test_df.loc[test_df["pr_auc"].idxmax()]
+    holdout_note = (
+        f" and holds {float(holdout_df.iloc[0]['pr_auc']):.3f} PR-AUC on 20 unseen machines"
+        if not holdout_df.empty
+        else ""
+    )
     st.markdown(
-        """
+        f"""
         <div class="panel-card">
             <div class="panel-title">Interpretation Notes</div>
-            <div class="priority-row"><div><span class="priority-num">1</span>Random Forest leads on the temporal test split (PR-AUC 0.985, F1 0.952) and holds 0.977 PR-AUC on 20 unseen machines.</div></div>
+            <div class="priority-row"><div><span class="priority-num">1</span>{best_row['model']} leads on the temporal test split (PR-AUC {float(best_row['pr_auc']):.3f}, F1 {float(best_row['f1']):.3f}){holdout_note}.</div></div>
             <div class="priority-row"><div><span class="priority-num">2</span>PR-AUC (Average Precision) is the primary metric under ~1.9% positive prevalence — it is not accuracy.</div></div>
-            <div class="priority-row"><div><span class="priority-num">3</span>Event Recall of 1.00 reflects at least one alert in the 24h warning window before each eligible failure event.</div></div>
+            <div class="priority-row"><div><span class="priority-num">3</span>Event Recall of {float(best_row['event_recall']):.2f} reflects at least one alert in the 24h warning window before each eligible failure event.</div></div>
             <div class="kpi-sub" style="margin-top: 10px;">Synthetic Kaggle dataset; no external industrial validation is claimed.</div>
         </div>
         """,
@@ -194,4 +200,4 @@ with b_right:
 
 if SHAP_PATH.is_file():
     with st.expander("Global SHAP Feature Influence (300-Row Balanced Test Sample)", expanded=False):
-        st.image(str(SHAP_PATH), use_container_width=True)
+        st.image(str(SHAP_PATH), width="stretch")

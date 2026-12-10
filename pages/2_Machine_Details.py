@@ -75,12 +75,12 @@ render_kpi_cards(
 )
 
 r1_left, r1_right = st.columns(2)
-r1_left.plotly_chart(plot_machine_risk_trace(m_df, thr, machine_id), use_container_width=True)
-r1_right.plotly_chart(plot_sensor_vs_mean(m_df, sensor, machine_id), use_container_width=True)
+r1_left.plotly_chart(plot_machine_risk_trace(m_df, thr, machine_id), width="stretch")
+r1_right.plotly_chart(plot_sensor_vs_mean(m_df, sensor, machine_id), width="stretch")
 
 r2_left, r2_right = st.columns(2)
-r2_left.plotly_chart(plot_current_sensor_comparison(latest), use_container_width=True)
-r2_right.plotly_chart(plot_error_counts_trend(m_df), use_container_width=True)
+r2_left.plotly_chart(plot_current_sensor_comparison(latest), width="stretch")
+r2_right.plotly_chart(plot_error_counts_trend(m_df), width="stretch")
 
 def fmt_val(col: str, decimals: int = 1) -> str:
     if col not in latest.index or pd.isna(latest[col]):
@@ -100,7 +100,7 @@ with b_left:
         {"Signal": "24h Error Counts (e1..e5)", "Value": ", ".join(fmt_val(f"error{i}_count_24h", 0) for i in range(1, 6))},
         {"Signal": "Hours Since Maint (comp 1..4)", "Value": ", ".join(fmt_val(f"hours_since_maint_comp{i}", 0) for i in range(1, 5))},
     ]
-    st.dataframe(pd.DataFrame(context_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(context_rows), width="stretch", hide_index=True)
 
 with b_right:
     err_total = sum(int(latest[f"error{i}_count_24h"]) for i in range(1, 6) if f"error{i}_count_24h" in latest.index and pd.notna(latest[f"error{i}_count_24h"]))
@@ -120,4 +120,4 @@ with b_right:
 if SHAP_PATH.is_file():
     with st.expander("Global SHAP Summary (Random Forest — 300-Row Test Sample)", expanded=False):
         st.caption("Global model-level feature impact across a balanced 300-row test sample; not a local explanation for the selected machine or hour.")
-        st.image(str(SHAP_PATH), use_container_width=True)
+        st.image(str(SHAP_PATH), width="stretch")
