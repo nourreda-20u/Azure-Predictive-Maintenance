@@ -25,6 +25,8 @@ The repository includes a fitted Random Forest artifact, metadata, and a small f
 
 \x60\x60\x60bash
 python -m venv .venv
+# PowerShell: ./.venv/Scripts/Activate.ps1
+# macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m pip install -e ".[dev,training]"
 python -m streamlit run app.py
