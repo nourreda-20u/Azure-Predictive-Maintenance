@@ -14,7 +14,9 @@ Store local downloads in `data/raw/`, point-in-time or intermediate extracts in 
 
 The SQL pipeline also produces `source_extract.csv`; it is a large derived dataset and must not be committed. `source_extract_readable.xlsx` is not required for the repository workflow and must not be added to Git.
 
-For the EDA notebooks, place the SQL-exported feature table at `data/interim/source_extract.csv`. For model training, also place `PdM_failures.csv` under `data/raw/`, then run `python -m pm.prepare_training_data` from the repository root. This validates the feature columns, creates `data/processed/ml_features.parquet`, and writes the target-aware, purged `data/processed/split_manifest.csv` used by the training scripts. The split manifest is reproducible and is not a distributable dataset.
+For the EDA notebooks, place the SQL-exported feature table at `data/interim/source_extract.csv`. For model training, also place `PdM_failures.csv` under `data/raw/`, then run `python -m pm.prepare_training_data` from the repository root. The command converts the SQL extract's categorical `model` column to the three model indicator features expected by the trainer, validates the feature schema, creates `data/processed/ml_features.parquet`, and writes the target-aware, purged `data/processed/split_manifest.csv` used by the training scripts. The split manifest is reproducible and is not a distributable dataset.
+
+The SQL export script writes to `data/staging/source_extract.csv` in its default Windows configuration. Copy that file to `data/interim/source_extract.csv` before running the preparation command, or edit the export destination in `sql/export_extract.ps1` to match your checkout.
 
 Share large data only through an approved team storage location. Authorized team members should download the source files and verify the file version and SHA256 checksums before loading them. Never commit personal credentials, SQL backups, or dataset copies containing sensitive information.
 
