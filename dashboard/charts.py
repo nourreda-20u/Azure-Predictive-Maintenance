@@ -144,9 +144,12 @@ def plot_alert_trend(trend_df: pd.DataFrame, as_rate: bool = True) -> go.Figure:
     return _style_figure(fig, height=280, has_legend=False)
 
 
-def plot_risk_ranking_bar(df: pd.DataFrame, threshold: float) -> go.Figure:
-    ordered = df.sort_values("risk_score", ascending=True).copy()
+def plot_risk_ranking_bar(df: pd.DataFrame, threshold: float, max_machines: int = 15) -> go.Figure:
+    is_capped = len(df) > max_machines
+    top_df = df.sort_values(["risk_score", "machineID"], ascending=[False, True]).head(max_machines)
+    ordered = top_df.sort_values("risk_score", ascending=True).copy()
     ordered["machine_label"] = ordered["machineID"].apply(lambda m: f"M-{int(m)}")
+    title = f"Fleet Risk Ranking (Top {max_machines})" if is_capped else "Fleet Risk Ranking"
     fig = px.bar(
         ordered,
         x="risk_score",
@@ -154,7 +157,7 @@ def plot_risk_ranking_bar(df: pd.DataFrame, threshold: float) -> go.Figure:
         orientation="h",
         color="status",
         color_discrete_map={"Alert": COLORS["alert"], "Below threshold": COLORS["primary"]},
-        title="Fleet Risk Ranking",
+        title=title,
         labels={"risk_score": "Risk Score", "machine_label": "Machine", "status": ""},
         text=[f"{v:.2f}" for v in ordered["risk_score"]],
     )
@@ -167,14 +170,25 @@ def plot_risk_ranking_bar(df: pd.DataFrame, threshold: float) -> go.Figure:
         annotation_position="top left" if threshold >= 0.60 else "top right",
     )
     fig.update_xaxes(range=[0, 1.15])
-    return _style_figure(fig, height=320, has_legend=True)
+    return _style_figure(fig, height=340, has_legend=True)
 
 
-def plot_score_heatmap(df: pd.DataFrame, end_ts: pd.Timestamp, window_hours: int = 24) -> go.Figure:
+def plot_score_heatmap(df: pd.DataFrame, end_ts: pd.Timestamp, window_hours: int = 24, max_machines: int = 15) -> go.Figure:
     start_ts = end_ts - pd.Timedelta(hours=window_hours)
     window = df[(df["prediction_time"] >= start_ts) & (df["prediction_time"] <= end_ts)].copy()
     if window.empty:
-        return _style_figure(go.Figure().update_layout(title="Fleet Risk Heatmap (No data)"), height=320, has_legend=False)
+        return _style_figure(go.Figure().update_layout(title="Fleet Risk Heatmap (No data)"), height=340, has_legend=False)
+
+    is_capped = window["machineID"].nunique() > max_machines
+    if is_capped:
+        top_ids = (
+            window.groupby("machineID")["risk_score"]
+            .max()
+            .sort_values(ascending=False)
+            .head(max_machines)
+            .index
+        )
+        window = window[window["machineID"].isin(top_ids)]
 
     pivot = window.pivot(index="machineID", columns="prediction_time", values="risk_score").sort_index()
     y_labels = [f"M-{int(m)}" for m in pivot.index]
@@ -191,8 +205,9 @@ def plot_score_heatmap(df: pd.DataFrame, end_ts: pd.Timestamp, window_hours: int
             colorbar={"title": "Risk"},
         )
     )
-    fig.update_layout(title=f"Fleet Risk Heatmap (Last {window_hours}h)")
-    return _style_figure(fig, height=320, has_legend=False)
+    title = f"Fleet Risk Heatmap — Top {max_machines} (Last {window_hours}h)" if is_capped else f"Fleet Risk Heatmap (Last {window_hours}h)"
+    fig.update_layout(title=title)
+    return _style_figure(fig, height=340, has_legend=False)
 
 
 def plot_machine_risk_trace(m_df: pd.DataFrame, threshold: float, machine_id: int) -> go.Figure:

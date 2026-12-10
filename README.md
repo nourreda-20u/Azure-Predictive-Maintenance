@@ -1,6 +1,6 @@
 # Azure Predictive Maintenance
 
-**DEPI × AMIT · Best Project**
+**DEPI × AMIT**
 
 An end-to-end machine-learning project that estimates whether industrial equipment will experience a component failure within the next 24 hours. It combines point-in-time SQL features, leakage-aware temporal evaluation, reusable scikit-learn training, and a Streamlit historical replay demo.
 
@@ -34,7 +34,7 @@ python -m pip install --no-deps -e .
 python -m streamlit run app.py
 ```
 
-The app has three views: Fleet Overview, Machine Details, and Model Performance. There is no public hosted demo URL yet.
+The app has six views: Executive Overview, Fleet Monitoring, Machine Diagnostics, Maintenance Alerts, Model Performance, and About, replaying all 100 machines across a 7-day historical test window.
 
 ## Architecture
 
@@ -69,7 +69,7 @@ The machine-holdout script uses SHAP, supplied by the optional `training` depend
 
 ## Validation
 
-GitHub Actions runs package tests and Ruff on Python 3.11. A second job installs the pinned `requirements.txt` on Python 3.12 and runs the full test suite, including smoke tests for all five Streamlit views (`app.py` and `pages/`) against the committed model and demo sample.
+GitHub Actions runs package tests and Ruff on Python 3.11. A second job installs the pinned `requirements.txt` on Python 3.12 and runs the full test suite, including smoke and interactivity tests for all six Streamlit views (`app.py` and `pages/`) against the committed model and 100-machine demo sample.
 
 ```bash
 ruff check src tests app.py pages dashboard
@@ -92,7 +92,7 @@ pytest -q
 | [`src/pm/`](src/pm/) | Labeling, split and feature contracts, trainer, artifacts, evaluation |
 | [`src/`](src/) | Model training and evaluation entry points |
 | [`configs/`](configs/) | YAML model trial definitions |
-| [`app.py`](app.py), [`pages/`](pages/), and [`dashboard/`](dashboard/) | Six-page light enterprise Streamlit dashboard with dark navy sidebar (Executive Overview, Fleet Monitoring, Machine Diagnostics, Maintenance Alerts, Model Performance, About) + shared service/charts |
+| [`app.py`](app.py), [`pages/`](pages/), and [`dashboard/`](dashboard/) | Six-page minimalist dark industrial Streamlit dashboard (Executive Overview, Fleet Monitoring, Machine Diagnostics, Maintenance Alerts, Model Performance, About) + shared service/charts |
 | [`reports/`](reports/) and [`figures/`](figures/) | Metrics, experiments, visual diagnostics, SHAP summary |
 | [`tests/`](tests/) | Data contracts, model compatibility, and app smoke tests |
 
