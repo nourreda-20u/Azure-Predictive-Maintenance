@@ -23,7 +23,7 @@ render_sidebar_context(meta, df)
 
 render_page_header(
     "Fleet Monitoring",
-    "Compare machine risk scores, alert clusters, and operating telemetry across the sampled fleet.",
+    "Compare machine risk scores, alert clusters, and operating telemetry across the 100-machine fleet.",
 )
 
 r_ts, r_win = st.columns([2.2, 1.0])

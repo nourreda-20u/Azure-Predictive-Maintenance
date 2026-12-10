@@ -52,8 +52,8 @@ below_pct = f"{100.0 * kpis['below'] / kpis['observed']:.1f}%" if kpis["observed
 
 render_kpi_cards(
     [
-        {"label": "Sampled Machines", "value": str(kpis["observed"]), "sub": "Observed at selected hour", "icon": "≡"},
-        {"label": "Machines Above Threshold", "value": str(kpis["above"]), "sub": f"{kpis['alert_rate_str']} of sampled fleet", "icon": "!", "color": COLORS["alert"], "icon_bg": COLORS["alert_bg"], "icon_color": COLORS["alert"]},
+        {"label": "Total Machines", "value": str(kpis["observed"]), "sub": "Observed at selected hour", "icon": "≡"},
+        {"label": "Machines Above Threshold", "value": str(kpis["above"]), "sub": f"{kpis['alert_rate_str']} of fleet", "icon": "!", "color": COLORS["alert"], "icon_bg": COLORS["alert_bg"], "icon_color": COLORS["alert"]},
         {"label": "Machines Below Threshold", "value": str(kpis["below"]), "sub": f"{below_pct} (not a safety guarantee)", "icon": "✓", "color": COLORS["below"], "icon_bg": COLORS["below_bg"], "icon_color": COLORS["below"]},
         {"label": "Highest Risk Score", "value": kpis["highest_score_str"], "sub": f"Machine {kpis['highest_machine']}", "icon": "▲", "color": COLORS["primary"]},
     ]

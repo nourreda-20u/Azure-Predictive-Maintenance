@@ -48,7 +48,7 @@ with c2:
             <div class="priority-row"><span>Prediction Horizon</span><strong>{meta['horizon_hours']} hours</strong></div>
             <div class="priority-row"><span>Frozen Alert Threshold</span><strong>{meta['threshold']:.4f}</strong></div>
             <div class="priority-row"><span>Input Features</span><strong>{len(meta.get('feature_cols', []))} point-in-time signals</strong></div>
-            <div class="priority-row"><span>Sampled Fleet</span><strong>{int(df['machineID'].nunique())} machines (historical replay)</strong></div>
+            <div class="priority-row"><span>Fleet Size</span><strong>{int(df['machineID'].nunique())} machines (7-day historical replay)</strong></div>
         </div>
         """,
         unsafe_allow_html=True,

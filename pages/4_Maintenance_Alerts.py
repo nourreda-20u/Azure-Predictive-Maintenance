@@ -63,7 +63,7 @@ if order_by == "Machine ID" and not queue.empty:
 
 st.subheader("Active Inspection Queue (Above Frozen Threshold)")
 if queue.empty:
-    st.info("No sampled machines exceed the frozen threshold for the current timestamp and filter.")
+    st.info("No machines exceed the frozen threshold for the current timestamp and filter.")
 else:
     export_cols = ["rank", "machineID", "prediction_time", "risk_score", "severity", "status", "suggested_action"]
     st.dataframe(
