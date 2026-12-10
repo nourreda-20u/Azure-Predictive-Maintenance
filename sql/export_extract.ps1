@@ -1,8 +1,8 @@
-# export_extract.ps1 - writes dbo.source_extract_v1 to data\staging\source_extract.csv
-# Run in Windows PowerShell:   powershell -ExecutionPolicy Bypass -File C:\project\sql\export_extract.ps1
-# Adjust $server if your instance name differs (SSMS shows it in Object Explorer).
-$server = '.\SQLEXPRESS'
-$out    = 'C:\project\data\staging\source_extract.csv'
+param(
+    [string]$Server = '.\SQLEXPRESS',
+    [string]$Out = (Join-Path $PSScriptRoot '..\data\interim\source_extract.csv')
+)
+$ErrorActionPreference = 'Stop'
 $cs     = "Server=$server;Database=PdM;Integrated Security=True;TrustServerCertificate=True"
 $inv    = [System.Globalization.CultureInfo]::InvariantCulture
 

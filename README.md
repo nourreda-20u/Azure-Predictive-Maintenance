@@ -19,6 +19,8 @@ The two evaluations answer different questions. The temporal test measures perfo
 
 These are repository-reported results. Average Precision is not accuracy. The machine holdout is an additional test on this known synthetic dataset, not external validation. See the [full evaluation](reports/final_evaluation.md) and [holdout protocol and results](reports/machine_holdout_evaluation.md).
 
+![Precision–recall curves for the temporal test split](figures/roc_pr_confusion/pr_curves_test.png)
+
 ## Try the historical demo
 
 The repository includes a fitted Random Forest artifact, metadata, and a small feature sample. The Streamlit app applies that model to the sample; it does not retrain or access live sensor data.
@@ -28,7 +30,7 @@ python -m venv .venv
 # PowerShell: ./.venv/Scripts/Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pip install -e ".[dev,training]"
+python -m pip install --no-deps -e .
 python -m streamlit run app.py
 ```
 
@@ -51,10 +53,10 @@ flowchart TD
 
 Training data is intentionally not committed. To prepare it:
 
-1. Download the five source CSVs and verify their SHA256 values using [data/README.md](data/README.md).
+1. Install the training tools with `python -m pip install -e ".[dev,training]"`. Download the five source CSVs and verify their SHA256 values using [data/README.md](data/README.md).
 2. Follow the SQL Server load and export steps in [sql/README.md](sql/README.md) to produce `data/interim/source_extract.csv`.
 3. Run `python -m pm.prepare_training_data` from the repository root. It reads the SQL extract and failures CSV, then creates `data/processed/ml_features.parquet` and the purged `data/processed/split_manifest.csv`.
-4. Install the training tools, then run the scripts below.
+4. Run the scripts below.
 
 ```bash
 python src/train_trees.py
@@ -70,7 +72,7 @@ The machine-holdout script uses SHAP, supplied by the optional `training` depend
 GitHub Actions runs package tests and Ruff on Python 3.11. A second job installs the pinned `requirements.txt` on Python 3.12 and runs the full test suite, including smoke tests for the app and all three pages against the committed model and demo sample.
 
 ```bash
-ruff check src tests
+ruff check src tests app.py pages
 pytest -q
 ```
 

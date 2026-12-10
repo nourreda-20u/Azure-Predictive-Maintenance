@@ -1,7 +1,7 @@
-dataset_version: pending-audit
-prediction_horizon_hours: 24 # proposed, not approved
+dataset_version: source_extract_v1
+prediction_horizon_hours: 24
 target: target
-split_strategy: global_chronological_pending_approval
+split_strategy: global_chronological_24h_purge
 seed: 42
 models:
   - decision_tree
