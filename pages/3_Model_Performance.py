@@ -145,11 +145,37 @@ with b_left:
         unsafe_allow_html=True,
     )
     if not holdout_df.empty:
-        st.subheader("Separate 20-Machine Unseen Holdout")
-        st.dataframe(
-            holdout_df[["protocol", "pr_auc", "roc_auc", "f1", "recall", "precision", "event_recall", "mean_lead_time_hours"]],
-            use_container_width=True,
-            hide_index=True,
+        holdout_rows = []
+        for _, r in holdout_df.iterrows():
+            proto_label = str(r["protocol"]).replace("80_dev_20_unseen_machines_test", "80 Dev / 20 Unseen Machines").replace("_", " ")
+            holdout_rows.append(
+                f"<tr>"
+                f"<td><strong>{proto_label}</strong></td>"
+                f"<td>{float(r['pr_auc']):.3f}</td>"
+                f"<td>{float(r['roc_auc']):.3f}</td>"
+                f"<td>{float(r['f1']):.3f}</td>"
+                f"<td>{float(r['recall']):.3f}</td>"
+                f"<td>{float(r['precision']):.3f}</td>"
+                f"<td>{float(r['event_recall']):.2f}</td>"
+                f"<td>{float(r['mean_lead_time_hours']):.1f}h</td>"
+                f"</tr>"
+            )
+        st.markdown(
+            f"""
+            <div class="panel-card">
+                <div class="panel-title">Separate 20-Machine Unseen Holdout</div>
+                <table class="styled-table">
+                    <thead>
+                        <tr>
+                            <th>Protocol</th><th>PR-AUC</th><th>ROC-AUC</th><th>F1</th>
+                            <th>Recall</th><th>Precision</th><th>Event Recall</th><th>Lead Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>{"".join(holdout_rows)}</tbody>
+                </table>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
 with b_right:
