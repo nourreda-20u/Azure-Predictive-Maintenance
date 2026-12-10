@@ -16,12 +16,13 @@ Run scripts 1–6 as SQL batch files in the documented order. Run the PowerShell
 
 ## Local configuration
 
-The current loader and exporter use Windows/SQL Server Express paths and integrated authentication:
+Before running step 2, set the raw CSV directory in the **same SQL connection** as the loader. Use a directory readable by the SQL Server service account. For example, in SSMS run the following, then execute the contents of `02_load.sql` in that query window.
 
-- `02_load.sql` reads raw CSVs from `C:\project\data\raw\`; adjust `@path` for your local checkout.
-- `export_extract.ps1` uses `.\SQLEXPRESS` and writes to `C:\project\data\staging\source_extract.csv`; adjust `$server` and `$out` if needed.
+```sql
+EXEC sys.sp_set_session_context @key=N'PdMRawDir', @value=N'D:\datasets\PdM\raw';
+```
 
-No credentials or SQL Server backups belong in Git.
+From PowerShell at the repository root, run `.\sql\export_extract.ps1`. It uses integrated authentication and writes directly to `data/interim/source_extract.csv`. Override the instance or destination with `-Server` and `-Out`.
 
 ## Implementation and audit status
 
@@ -29,7 +30,7 @@ No credentials or SQL Server backups belong in Git.
 - Implemented primary and foreign keys.
 - Implemented a complete 24-hour telemetry window and strict pre-prediction error and maintenance boundaries.
 - Failure records are not used as features.
-- The source extract retains 876,100 machine-hours; eligibility and label policy remain team decisions.
+- The source extract retains 876,100 machine-hours; Python applies the approved eligibility and label policy.
 - A final target label is not implemented by these scripts.
 
-See [`docs/DATA_DICTIONARY.md`](../docs/DATA_DICTIONARY.md) and [`docs/TARGET_AND_SPLIT_SPEC.md`](../docs/TARGET_AND_SPLIT_SPEC.md) for the data model and unresolved target policy.
+See [`docs/DATA_DICTIONARY.md`](../docs/DATA_DICTIONARY.md) and [`docs/TARGET_AND_SPLIT_SPEC.md`](../docs/TARGET_AND_SPLIT_SPEC.md) for the data model and approved target policy.
