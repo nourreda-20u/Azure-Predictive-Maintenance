@@ -1,45 +1,60 @@
-# Azure Predictive Maintenance (V2.0)
+# Azure Predictive Maintenance
 
-End-to-end industrial component-failure prediction over 876,100 hourly telemetry records from the Microsoft Azure Predictive Maintenance synthetic dataset. Combines SQL Server point-in-time feature engineering, chronological splitting with 24-hour purge gaps, config-driven scikit-learn pipelines, unseen-machine generalization testing, SHAP explanations, and a lightweight Streamlit demo.
+**DEPI × AMIT · Best Project**
 
-No live industrial deployment or business savings are claimed.
+An end-to-end machine-learning project that estimates whether industrial equipment will experience a component failure within the next 24 hours. It combines point-in-time SQL features, leakage-aware temporal evaluation, reusable scikit-learn training, and a Streamlit historical replay demo.
 
-## Key Results
+The Microsoft Azure Predictive Maintenance dataset is synthetic. The demo is historical replay, not live monitoring or an externally validated industrial system.
 
-### Temporal Test Split (126,700 eligible machine-hours, 1.91% positive)
+[![Python checks](https://github.com/nourreda-20u/Azure-Predictive-Maintenance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nourreda-20u/Azure-Predictive-Maintenance/actions/workflows/ci.yml)
 
-| Model | PR-AUC (AP) | ROC-AUC | F1 | Precision | Recall | Event Recall | Mean Lead Time |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Dummy (Most Frequent) | 0.0191 | 0.5000 | 0.0375 | 0.0191 | 1.0000 | 100% | 23.76h |
-| Decision Tree (`dt_04`) | 0.9681 | 0.9921 | 0.9257 | 0.9044 | 0.9480 | 100% | 22.93h |
-| **Random Forest (`rf_02`)** | **0.9847** | **0.9997** | **0.9515** | **0.9513** | **0.9517** | **100%** | **22.81h** |
-| SVM (`svm_nystroem_04`) | 0.8960 | 0.9975 | 0.8776 | 0.8638 | 0.8919 | 100% | 22.63h |
+## Results
 
-### Unseen-Machine Generalization (V2: 80 Dev / 20 Held-Out Machines)
+The two evaluations answer different questions. The temporal test measures performance on later timestamps from the original machine set. The separate machine holdout measures generalization to 20 machines held out from model development.
 
-- **Random Forest (`rf_02`) on 20 unseen machines (test period):** PR-AUC `0.9773`, ROC-AUC `0.9997`, F1 `0.9211`, Precision `0.9596`, Recall `0.8856`, Event Recall `100%` (22.0h mean lead time). See [`reports/machine_holdout_evaluation.md`](reports/machine_holdout_evaluation.md).
+| Protocol | Model | Average Precision (PR-AUC) | F1 | Recall | Event recall | Mean warning lead |
+|---|---|---:|---:|---:|---:|---:|
+| Temporal test | Random Forest `rf_02` | **98.47%** | **95.15%** | 95.17% | 100% | 22.81h |
+| 20-machine holdout | Random Forest `rf_02` | **97.73%** | **92.11%** | 88.56% | 100% | 22.0h |
 
-## Architecture
+These are repository-reported results. Average Precision is not accuracy. The machine holdout is an additional test on this known synthetic dataset, not external validation. See the [full evaluation](reports/final_evaluation.md) and [holdout protocol and results](reports/machine_holdout_evaluation.md).
 
-```text
-Kaggle 5 CSVs -> SQL Server (01-05) -> vw_pit_features -> ml_features.parquet
-    -> 24h target (T, T+24h] + 70/15/15 chronological split (24h purge)
-    -> Config-driven training (YAML + shared trainer + saved metadata JSON)
-    -> Shared evaluation + 80/20 unseen-machine holdout + SHAP
-    -> 3-page Streamlit MVP (app.py + pages/)
-```
+## Try the historical demo
 
-## Quick Start
+The repository includes a fitted Random Forest artifact, metadata, and a small feature sample. The Streamlit app applies that model to the sample; it does not retrain or access live sensor data.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-ruff check src tests
-pytest -q
+# PowerShell: ./.venv/Scripts/Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip install -e ".[dev,training]"
+python -m streamlit run app.py
 ```
 
-### Run Modeling & Evaluation
+The app has three views: Fleet Overview, Machine Details, and Model Performance. There is no public hosted demo URL yet.
+
+## Architecture
+
+`T` is a machine-hour prediction time. Features use history available at or before `T`; the label covers `(T, T + 24h]`. The purge excludes timestamps at the exact 24-hour boundary.
+
+```mermaid
+flowchart TD
+    A["Five source CSVs"] --> B["SQL point-in-time features"]
+    B --> C["24h labels and purged temporal splits"]
+    C --> D["YAML trials and shared scikit-learn trainer"]
+    D --> E["Evaluation reports and saved artifacts"]
+    E --> F["Streamlit historical replay"]
+```
+
+## Reproduce training and evaluation
+
+Training data is intentionally not committed. To prepare it:
+
+1. Download the five source CSVs and verify their SHA256 values using [data/README.md](data/README.md).
+2. Follow the SQL Server load and export steps in [sql/README.md](sql/README.md) to produce `data/interim/source_extract.csv`.
+3. Run `python -m pm.prepare_training_data` from the repository root. It reads the SQL extract and failures CSV, then creates `data/processed/ml_features.parquet` and the purged `data/processed/split_manifest.csv`.
+4. Install the training tools, then run the scripts below.
 
 ```bash
 python src/train_trees.py
@@ -48,51 +63,42 @@ python src/evaluate_models.py
 python src/evaluate_machine_holdout.py
 ```
 
-### Run the Streamlit Demo Locally
+The machine-holdout script uses SHAP, supplied by the optional `training` dependency extra. The source CSVs and processed training files are not stored in this repository; provide the documented inputs under `data/raw/` and `data/processed/` before running training and evaluation.
+
+## Validation
+
+GitHub Actions runs package tests and Ruff on Python 3.11. A second job installs the pinned `requirements.txt` on Python 3.12 and runs the full test suite, including smoke tests for the app and all three pages against the committed model and demo sample.
 
 ```bash
-pip install -r requirements.txt
-streamlit run app.py
+ruff check src tests
+pytest -q
 ```
-
-### Deploy on Streamlit Community Cloud
-
-1. Open [share.streamlit.io](https://share.streamlit.io) and connect this repository.
-2. Select branch `main` and entry point `app.py`.
-3. The app reads `models/best_random_forest.joblib`, `models/best_random_forest_metadata.json`, and `demo_data/sample_features.parquet` directly without requiring a live SQL Server instance.
-
-## Documentation & Reports
-
-- [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) & [`docs/TARGET_AND_SPLIT_SPEC.md`](docs/TARGET_AND_SPLIT_SPEC.md)
-- [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) & [`docs/HANDOVER_CONTRACT.md`](docs/HANDOVER_CONTRACT.md)
-- [`reports/sql_quality_report.md`](reports/sql_quality_report.md) & [`reports/quality_and_eda.md`](reports/quality_and_eda.md)
-- [`reports/final_evaluation.md`](reports/final_evaluation.md) & [`reports/machine_holdout_evaluation.md`](reports/machine_holdout_evaluation.md)
-
-## Repository Structure
-
-| Path | Purpose |
-|---|---|
-| [`sql/`](sql/) | SQL Server schema, ingestion, validation, constraints, point-in-time feature view |
-| [`src/pm/`](src/pm/) | Feature schema contracts, labeling, preprocessing, shared trainer/artifacts, evaluation |
-| [`src/`](src/) | Config-driven training, shared evaluation, and unseen-machine holdout + SHAP scripts |
-| [`configs/`](configs/) | YAML experiment configurations (`tree_search.yaml`, `svm_search.yaml`) |
-| [`notebooks/`](notebooks/) | EDA, preprocessing, modeling, and evaluation notebooks (`01`–`06`) |
-| [`app.py`](app.py) & [`pages/`](pages/) | 3-page Streamlit MVP (Fleet Overview, Machine Details, Model Performance) |
-| [`reports/`](reports/) & [`figures/`](figures/) | Audit reports, experiment CSVs, evaluation summary, ROC/PR/CM & SHAP plots |
-| [`tests/`](tests/) | Unit tests for schemas, purge boundaries, artifacts, and metrics (`pytest` + `ruff` CI) |
 
 ## Limitations
 
-- The dataset is synthetic; sensor units, real-world noise, and maintenance costs are unspecified.
+- The data is synthetic; sensor units, real-world noise, and maintenance costs are unspecified.
 - `98.47%` is Average Precision (PR-AUC), not accuracy.
-- Raw SVM `decision_function` scores are uncalibrated margin distances, not probabilities.
-- The Streamlit app runs historical replay on a precomputed sample (`demo_data/sample_features.parquet`), not live IoT streaming.
+- The holdout is machine-disjoint but drawn from a dataset already used by the team; it is not external validation.
+- The app replays precomputed historical features and does not process live IoT data.
+- Baseline retraining from the raw CSVs and public hosting have not yet been independently verified.
+
+## Project structure
+
+| Path | Purpose |
+|---|---|
+| [`sql/`](sql/) | SQL Server ingestion, validation, constraints, point-in-time feature view |
+| [`src/pm/`](src/pm/) | Labeling, split and feature contracts, trainer, artifacts, evaluation |
+| [`src/`](src/) | Model training and evaluation entry points |
+| [`configs/`](configs/) | YAML model trial definitions |
+| [`app.py`](app.py) and [`pages/`](pages/) | Streamlit demo and three views |
+| [`reports/`](reports/) and [`figures/`](figures/) | Metrics, experiments, visual diagnostics, SHAP summary |
+| [`tests/`](tests/) | Data contracts, model compatibility, and app smoke tests |
 
 ## Team
 
-| Member | Role |
+| Member | Contribution |
 |---|---|
-| Mohamed Ahmed Mostafa | Data Engineering & SQL Server |
-| Abdelaziz Eid Abdelaziz | EDA & Data Preprocessing |
-| Hamza Mostafa Ali | Decision Tree & Random Forest |
-| Nour Reda Ramadan | SVM, Model Evaluation & V2 Engineering |
+| Mohamed Ahmed Mostafa | Data engineering and SQL Server |
+| Abdelaziz Eid Abdelaziz | EDA and preprocessing |
+| Hamza Mostafa Ali | Decision Tree and Random Forest |
+| Nour Reda Ramadan | SVM, evaluation, and V2 engineering |
