@@ -44,10 +44,10 @@ m_df = df[df["machineID"] == machine_id].sort_values("prediction_time").copy()
 window_hours = window_options[window_label]
 if window_hours is not None and not m_df.empty:
     end_ts = st.session_state["selected_ts"]
+    if end_ts < m_df["prediction_time"].min() or end_ts > m_df["prediction_time"].max():
+        end_ts = m_df["prediction_time"].max()
     start_ts = end_ts - pd.Timedelta(hours=window_hours)
-    sliced = m_df[(m_df["prediction_time"] >= start_ts) & (m_df["prediction_time"] <= end_ts)]
-    if not sliced.empty:
-        m_df = sliced
+    m_df = m_df[(m_df["prediction_time"] >= start_ts) & (m_df["prediction_time"] <= end_ts)]
 
 if m_df.empty:
     st.warning("No observations found for this machine in the selected time range.")

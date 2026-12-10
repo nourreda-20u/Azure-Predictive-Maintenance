@@ -103,3 +103,12 @@ def test_dashboard_scoring_matches_direct_artifact_inference():
 
     assert np.allclose(sample_slice["risk_score"].to_numpy(), direct_scores)
     assert np.array_equal(sample_slice["alert"].to_numpy(), direct_alerts)
+
+
+def test_donut_chart_hides_zero_slice_text_and_places_legend_below():
+    from dashboard.charts import plot_fleet_status_donut
+
+    fig = plot_fleet_status_donut(above=0, below=10)
+    pie_trace = fig.data[0]
+    assert list(pie_trace.text) == ["100%", ""]
+    assert fig.layout.legend.y < 0

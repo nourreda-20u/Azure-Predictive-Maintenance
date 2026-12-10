@@ -62,8 +62,9 @@ if filtered.empty:
 else:
     c1, c2, c3 = st.columns([1.15, 1.35, 0.9])
     c1.plotly_chart(plot_risk_ranking_bar(filtered, thr), use_container_width=True)
+    heatmap_df = df[df["machineID"].isin(filtered["machineID"])]
     c2.plotly_chart(
-        plot_score_heatmap(df, selected_ts, window_hours=HISTORY_WINDOWS[window_label]),
+        plot_score_heatmap(heatmap_df, selected_ts, window_hours=HISTORY_WINDOWS[window_label]),
         use_container_width=True,
     )
     c3.plotly_chart(
