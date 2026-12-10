@@ -7,6 +7,7 @@ An end-to-end machine-learning project that estimates whether industrial equipme
 The Microsoft Azure Predictive Maintenance dataset is synthetic. The demo is historical replay, not live monitoring or an externally validated industrial system.
 
 [![Python checks](https://github.com/nourreda-20u/Azure-Predictive-Maintenance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nourreda-20u/Azure-Predictive-Maintenance/actions/workflows/ci.yml)
+[![Live Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://azure-predictive-maintenance.streamlit.app/)
 
 ## Results
 
@@ -23,7 +24,9 @@ These are repository-reported results. Average Precision is not accuracy. The ma
 
 ## Try the historical demo
 
-The repository includes a fitted Random Forest artifact, metadata, and a small feature sample. The Streamlit app applies that model to the sample; it does not retrain or access live sensor data.
+**Live Demo:** https://azure-predictive-maintenance.streamlit.app/
+
+The repository includes a fitted Random Forest artifact, metadata, and a 7-day historical feature sample covering all 100 machines. The Streamlit app applies that model to the sample; it does not retrain or access live sensor data.
 
 ```bash
 python -m venv .venv
