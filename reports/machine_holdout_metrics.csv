@@ -1,0 +1,2 @@
+protocol,threshold,precision,recall,f1,roc_auc,pr_auc,tn,fp,fn,tp,total_failure_events,detected_events,event_recall,mean_lead_time_hours,median_lead_time_hours,false_alert_hours,false_alerts_per_1k_hours
+80_dev_20_unseen_machines_test,0.7158240504308342,0.9595687331536388,0.8855721393034826,0.9210866752910737,0.9996783066781738,0.9772754778510762,24923,15,46,356,17,17,1.0,22.0,23.0,15,0.5919494869771112
