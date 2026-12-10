@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from pm.data_loader import FEATURE_COLUMNS, validate_feature_schema
+from pm.data_loader import validate_feature_schema
 from pm.labeling import create_24h_failure_labels
 from pm.preprocessing import create_temporal_split_manifest
 
