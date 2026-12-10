@@ -8,16 +8,34 @@ from dashboard.config import COLORS
 def _style_figure(fig: go.Figure, height: int = 310, has_legend: bool = True) -> go.Figure:
     bottom_margin = 58 if has_legend else 24
     fig.update_layout(
-        paper_bgcolor=COLORS["card"],
-        plot_bgcolor=COLORS["card"],
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         font={"color": COLORS["text"], "family": "Segoe UI, sans-serif", "size": 12},
         title={"font": {"size": 14, "color": COLORS["text"]}, "x": 0.01, "xanchor": "left", "y": 0.96, "yanchor": "top"},
         height=height,
         margin={"l": 16, "r": 16, "t": 48, "b": bottom_margin},
-        legend={"orientation": "h", "yanchor": "top", "y": -0.22, "xanchor": "center", "x": 0.5, "title_text": ""},
+        legend={
+            "orientation": "h",
+            "yanchor": "top",
+            "y": -0.22,
+            "xanchor": "center",
+            "x": 0.5,
+            "title_text": "",
+            "font": {"color": COLORS["muted"]},
+        },
     )
-    fig.update_xaxes(gridcolor=COLORS["border"], zerolinecolor=COLORS["border"], linecolor=COLORS["border"])
-    fig.update_yaxes(gridcolor=COLORS["border"], zerolinecolor=COLORS["border"], linecolor=COLORS["border"])
+    fig.update_xaxes(
+        gridcolor=COLORS["grid"],
+        zerolinecolor=COLORS["grid"],
+        linecolor=COLORS["border"],
+        tickfont={"color": COLORS["muted"]},
+    )
+    fig.update_yaxes(
+        gridcolor=COLORS["grid"],
+        zerolinecolor=COLORS["grid"],
+        linecolor=COLORS["border"],
+        tickfont={"color": COLORS["muted"]},
+    )
     return fig
 
 
@@ -27,7 +45,7 @@ def plot_risk_distribution(snapshot_df: pd.DataFrame, threshold: float) -> go.Fi
             x=snapshot_df["risk_score"],
             xbins={"start": 0.0, "end": 1.0, "size": 0.05},
             marker_color=COLORS["primary"],
-            marker_line_color="#FFFFFF",
+            marker_line_color=COLORS["bg"],
             marker_line_width=1,
             name="Machines",
             showlegend=False,
@@ -40,6 +58,7 @@ def plot_risk_distribution(snapshot_df: pd.DataFrame, threshold: float) -> go.Fi
         line_width=2,
         annotation_text=f"Threshold ({threshold:.2f})",
         annotation_position="top left" if threshold >= 0.60 else "top right",
+        annotation_font_color=COLORS["alert"],
     )
     fig.update_layout(title="Fleet Risk Distribution", xaxis_title="Risk Score", yaxis_title="Machines")
     fig.update_xaxes(range=[0, 1.02])
@@ -51,11 +70,11 @@ def plot_fleet_status_donut(above: int, below: int, watchlist: int = 0) -> go.Fi
     if watchlist > 0:
         labels = ["Below Threshold", "Watchlist", "Above Threshold"]
         values = [max(below - watchlist, 0), watchlist, above]
-        colors = [COLORS["primary"], "#A7C4E5", COLORS["alert"]]
+        colors = [COLORS["primary"], COLORS["warning"], COLORS["alert"]]
     else:
         labels = ["Below Threshold", "Above Threshold"]
         values = [below, above]
-        colors = [COLORS["primary"], "#A7C4E5"]
+        colors = [COLORS["primary"], COLORS["alert"]]
 
     total = above + below
     pct_texts = [f"{100.0 * v / total:.0f}%" if total > 0 and v > 0 else "" for v in values]
@@ -64,12 +83,13 @@ def plot_fleet_status_donut(above: int, below: int, watchlist: int = 0) -> go.Fi
             go.Pie(
                 labels=labels,
                 values=values,
-                hole=0.62,
-                marker={"colors": colors, "line": {"color": "#FFFFFF", "width": 2}},
+                hole=0.64,
+                marker={"colors": colors, "line": {"color": COLORS["card"], "width": 2}},
                 text=pct_texts,
                 textinfo="text",
                 textposition="inside",
                 insidetextorientation="horizontal",
+                textfont={"color": COLORS["bg"], "size": 12},
                 hovertemplate="%{label}<br>%{value} (%{percent})<extra></extra>",
             )
         ]
@@ -112,7 +132,7 @@ def plot_alert_trend(trend_df: pd.DataFrame, as_rate: bool = True) -> go.Figure:
                 line={"color": COLORS["primary"], "width": 2.4},
                 marker={"size": 5, "color": COLORS["primary"]},
                 fill="tozeroy",
-                fillcolor="rgba(40, 103, 178, 0.12)",
+                fillcolor="rgba(56, 189, 248, 0.14)",
                 name=y_title,
             )
         )
@@ -167,7 +187,7 @@ def plot_score_heatmap(df: pd.DataFrame, end_ts: pd.Timestamp, window_hours: int
             y=y_labels,
             zmin=0.0,
             zmax=1.0,
-            colorscale=[[0.0, "#DBEAFE"], [0.45, "#60A5FA"], [0.72, "#FDE68A"], [1.0, "#DC5555"]],
+            colorscale=[[0.0, "#131C2E"], [0.45, "#0284C7"], [0.72, "#F59E0B"], [1.0, "#F43F5E"]],
             colorbar={"title": "Risk"},
         )
     )
@@ -185,12 +205,18 @@ def plot_machine_risk_trace(m_df: pd.DataFrame, threshold: float, machine_id: in
             line={"color": COLORS["primary"], "width": 2.4},
             marker={"size": 4},
             fill="tozeroy",
-            fillcolor="rgba(40, 103, 178, 0.10)",
+            fillcolor="rgba(56, 189, 248, 0.12)",
             name="Risk Score",
             showlegend=False,
         )
     )
-    fig.add_hline(y=threshold, line_dash="dash", line_color=COLORS["alert"], annotation_text=f"Threshold ({threshold:.2f})")
+    fig.add_hline(
+        y=threshold,
+        line_dash="dash",
+        line_color=COLORS["alert"],
+        annotation_text=f"Threshold ({threshold:.2f})",
+        annotation_font_color=COLORS["alert"],
+    )
     fig.update_layout(title=f"Machine M-{machine_id} — Risk Score Over Time", yaxis_title="Risk Score")
     fig.update_yaxes(range=[0, 1.06])
     return _style_figure(fig, height=290, has_legend=False)
@@ -272,9 +298,9 @@ def plot_grouped_model_comparison(test_df: pd.DataFrame) -> go.Figure:
     metrics = [("pr_auc", "PR-AUC"), ("f1", "F1"), ("recall", "Recall")]
     palette = {
         "Random Forest": COLORS["primary"],
-        "Decision Tree": "#6F9BCE",
-        "SVM": "#A7C4E5",
-        "Dummy (Most Frequent)": "#CBD5E1",
+        "Decision Tree": "#0284C7",
+        "SVM": "#64748B",
+        "Dummy (Most Frequent)": "#334155",
     }
     fig = go.Figure()
     for _, row in test_df.iterrows():

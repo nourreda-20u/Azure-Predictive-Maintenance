@@ -36,7 +36,7 @@ def render_sidebar_context(meta: dict, df: pd.DataFrame) -> None:
             """
             <div class="sidebar-brand">
                 <div class="sidebar-brand-title">Azure Predictive Maintenance</div>
-                <div class="sidebar-brand-sub">Fleet Risk Analytics</div>
+                <div class="sidebar-brand-sub"><span class="status-dot"></span>Industrial Risk Monitor</div>
             </div>
             """,
             unsafe_allow_html=True,

@@ -83,13 +83,13 @@ with m_right:
                 <tbody>
                     <tr>
                         <td><strong>Normal (0)</strong></td>
-                        <td style="background:{COLORS["primary"]}; color:#FFFFFF; font-weight:700; font-size:1.05rem;">{tn:,}</td>
-                        <td style="background:{COLORS["light_blue"]}; color:{COLORS["text"]}; font-weight:600;">{fp:,}</td>
+                        <td style="background:rgba(56, 189, 248, 0.24); color:#F1F5F9; font-weight:700; font-size:1.05rem;">{tn:,}</td>
+                        <td style="background:rgba(148, 163, 184, 0.10); color:#94A3B8; font-weight:600;">{fp:,}</td>
                     </tr>
                     <tr>
                         <td><strong>Failure (1)</strong></td>
-                        <td style="background:{COLORS["alert_bg"]}; color:{COLORS["alert"]}; font-weight:600;">{fn:,}</td>
-                        <td style="background:#BDD4EE; color:{COLORS["text"]}; font-weight:700; font-size:1.05rem;">{tp:,}</td>
+                        <td style="background:rgba(244, 63, 94, 0.18); color:#F43F5E; font-weight:600;">{fn:,}</td>
+                        <td style="background:rgba(56, 189, 248, 0.36); color:#F1F5F9; font-weight:700; font-size:1.05rem;">{tp:,}</td>
                     </tr>
                 </tbody>
             </table>

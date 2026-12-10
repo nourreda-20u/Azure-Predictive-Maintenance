@@ -74,7 +74,7 @@ with c2:
         """
         <div class="panel-card">
             <div class="panel-title">Data Scope &amp; Limitations</div>
-            <p style="margin: 0; color: #64748B; font-size: 0.88rem; line-height: 1.55;">
+            <p style="margin: 0; color: #94A3B8; font-size: 0.88rem; line-height: 1.55;">
                 This application replays a historical sample derived from the synthetic Microsoft Azure Predictive Maintenance dataset.
                 Risk scores are generated offline by the saved model artifact and do not represent live IoT sensor streaming or automated work-order dispatch.
             </p>
