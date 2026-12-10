@@ -23,7 +23,7 @@ No live industrial deployment or business savings are claimed.
 
 ```text
 Kaggle 5 CSVs -> SQL Server (01-05) -> vw_pit_features -> ml_features.parquet
-    -> 24h target (T, T+24h] + 70/15/15 chronological split (24h purge)
+    -> 24h target (T, T+24h] + 70/15/15 chronological split (strict >24h purge)
     -> Config-driven training (YAML + shared trainer + saved metadata JSON)
     -> Shared evaluation + 80/20 unseen-machine holdout + SHAP
     -> 3-page Streamlit MVP (app.py + pages/)
@@ -31,13 +31,18 @@ Kaggle 5 CSVs -> SQL Server (01-05) -> vw_pit_features -> ml_features.parquet
 
 ## Quick Start
 
+The Streamlit deployment dependencies are pinned in `requirements.txt` and tested with Python 3.12. Install those exact app dependencies first, then add the development and optional SHAP training tools:
+
 ```bash
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
+.venv\\Scripts\\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -e ".[dev,training]"
 ruff check src tests
 pytest -q
 ```
+
+The CI workflow tests the general package on Python 3.11 and separately installs `requirements.txt` on Python 3.12 before running the UI smoke tests and full test suite.
 
 ### Run Modeling & Evaluation
 
@@ -48,10 +53,12 @@ python src/evaluate_models.py
 python src/evaluate_machine_holdout.py
 ```
 
+The machine-holdout script uses SHAP, supplied by the optional `training` extra. The source CSVs and processed training files are not stored in this repository; provide the documented inputs under `data/raw/` and `data/processed/` before running training and evaluation.
+
 ### Run the Streamlit Demo Locally
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
@@ -79,7 +86,7 @@ streamlit run app.py
 | [`notebooks/`](notebooks/) | EDA, preprocessing, modeling, and evaluation notebooks (`01`–`06`) |
 | [`app.py`](app.py) & [`pages/`](pages/) | 3-page Streamlit MVP (Fleet Overview, Machine Details, Model Performance) |
 | [`reports/`](reports/) & [`figures/`](figures/) | Audit reports, experiment CSVs, evaluation summary, ROC/PR/CM & SHAP plots |
-| [`tests/`](tests/) | Unit tests for schemas, purge boundaries, artifacts, and metrics (`pytest` + `ruff` CI) |
+| [`tests/`](tests/) | Unit, artifact compatibility, Streamlit page smoke tests, and data-contract tests |
 
 ## Limitations
 
@@ -87,6 +94,7 @@ streamlit run app.py
 - `98.47%` is Average Precision (PR-AUC), not accuracy.
 - Raw SVM `decision_function` scores are uncalibrated margin distances, not probabilities.
 - The Streamlit app runs historical replay on a precomputed sample (`demo_data/sample_features.parquet`), not live IoT streaming.
+- Training and public deployment have not been independently verified from a clean environment.
 
 ## Team
 
