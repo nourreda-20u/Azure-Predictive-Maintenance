@@ -30,33 +30,13 @@ def sync_session_defaults(df: pd.DataFrame) -> tuple[list[pd.Timestamp], list[in
 
 
 def render_sidebar_context(meta: dict, df: pd.DataFrame) -> None:
+    _ = (meta, df)
     with st.sidebar:
         st.markdown(
             """
             <div class="sidebar-brand">
                 <div class="sidebar-brand-title">Azure Predictive Maintenance</div>
-                <div class="sidebar-brand-sub">Industrial Fleet Risk Analytics</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            f"""
-            <div class="sidebar-box">
-                <strong>Historical Replay Mode</strong><br>
-                Model: Random Forest (<code>{meta['model_version']}</code>)<br>
-                Frozen Threshold: <strong>{meta['threshold']:.4f}</strong><br>
-                Horizon: <strong>{meta['horizon_hours']}h</strong><br>
-                Sampled Fleet: <strong>{int(df['machineID'].nunique())} machines</strong>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            """
-            <div class="sidebar-box">
-                <strong>Data Scope</strong><br>
-                Synthetic Kaggle Azure PdM historical sample. Scores are offline model outputs, not live IoT streaming.
+                <div class="sidebar-brand-sub">Fleet Risk Analytics</div>
             </div>
             """,
             unsafe_allow_html=True,

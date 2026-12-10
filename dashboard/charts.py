@@ -51,11 +51,11 @@ def plot_fleet_status_donut(above: int, below: int, watchlist: int = 0) -> go.Fi
     if watchlist > 0:
         labels = ["Below Threshold", "Watchlist", "Above Threshold"]
         values = [max(below - watchlist, 0), watchlist, above]
-        colors = [COLORS["primary"], "#93C5FD", COLORS["alert"]]
+        colors = [COLORS["primary"], "#A7C4E5", COLORS["alert"]]
     else:
         labels = ["Below Threshold", "Above Threshold"]
         values = [below, above]
-        colors = [COLORS["primary"], "#93C5FD"]
+        colors = [COLORS["primary"], "#A7C4E5"]
 
     total = above + below
     pct_texts = [f"{100.0 * v / total:.0f}%" if total > 0 and v > 0 else "" for v in values]
@@ -272,8 +272,8 @@ def plot_grouped_model_comparison(test_df: pd.DataFrame) -> go.Figure:
     metrics = [("pr_auc", "PR-AUC"), ("f1", "F1"), ("recall", "Recall")]
     palette = {
         "Random Forest": COLORS["primary"],
-        "Decision Tree": "#60A5FA",
-        "SVM": "#93C5FD",
+        "Decision Tree": "#6F9BCE",
+        "SVM": "#A7C4E5",
         "Dummy (Most Frequent)": "#CBD5E1",
     }
     fig = go.Figure()

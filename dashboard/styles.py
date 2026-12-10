@@ -9,27 +9,28 @@ CUSTOM_CSS = f"""
     color: {COLORS["text"]};
 }}
 
-/* Dark navy enterprise sidebar */
+/* Soft light-slate sidebar */
 section[data-testid="stSidebar"] {{
-    background-color: {COLORS["navy"]};
-    border-right: 1px solid {COLORS["navy_secondary"]};
+    background-color: {COLORS["sidebar_bg"]};
+    border-right: 1px solid {COLORS["sidebar_border"]};
 }}
 section[data-testid="stSidebar"] * {{
-    color: #E2E8F0;
+    color: {COLORS["text"]};
 }}
 section[data-testid="stSidebar"] a {{
     border-radius: 8px;
-    padding: 6px 10px;
-    margin-bottom: 2px;
+    padding: 7px 11px;
+    margin-bottom: 3px;
     transition: background-color 0.15s ease;
 }}
 section[data-testid="stSidebar"] a:hover {{
-    background-color: {COLORS["navy_secondary"]};
+    background-color: {COLORS["sidebar_hover"]};
 }}
 section[data-testid="stSidebar"] [aria-current="page"] {{
-    background-color: {COLORS["primary"]} !important;
-    color: #FFFFFF !important;
+    background-color: {COLORS["sidebar_active"]} !important;
+    color: {COLORS["primary"]} !important;
     font-weight: 600;
+    border-left: 3px solid {COLORS["primary"]};
 }}
 
 /* Main content headers & cards */
@@ -188,29 +189,36 @@ section[data-testid="stSidebar"] [aria-current="page"] {{
     color: {COLORS["text"]};
 }}
 
+.pill-best {{
+    display: inline-block;
+    background-color: {COLORS["primary"]};
+    color: #FFFFFF;
+    font-weight: 600;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-left: 6px;
+    vertical-align: middle;
+}}
+.row-highlight {{
+    background-color: {COLORS["light_blue"]};
+    font-weight: 600;
+}}
 .sidebar-brand {{
-    padding: 8px 4px 12px 4px;
-    border-bottom: 1px solid {COLORS["navy_secondary"]};
-    margin-bottom: 12px;
+    padding: 6px 4px 12px 4px;
+    border-bottom: 1px solid {COLORS["sidebar_border"]};
+    margin-bottom: 10px;
 }}
 .sidebar-brand-title {{
-    font-size: 1.05rem;
+    font-size: 1.02rem;
     font-weight: 700;
-    color: #FFFFFF !important;
+    color: {COLORS["text"]} !important;
     margin: 0;
 }}
 .sidebar-brand-sub {{
     font-size: 0.78rem;
-    color: #94A3B8 !important;
+    color: {COLORS["muted"]} !important;
     margin: 2px 0 0 0;
-}}
-.sidebar-box {{
-    background-color: {COLORS["navy_secondary"]};
-    border-radius: 8px;
-    padding: 10px 12px;
-    margin-top: 10px;
-    font-size: 0.78rem;
-    color: #CBD5E1 !important;
 }}
 </style>
 """

@@ -83,13 +83,13 @@ with m_right:
                 <tbody>
                     <tr>
                         <td><strong>Normal (0)</strong></td>
-                        <td style="background:#2867B2; color:#FFFFFF; font-weight:700; font-size:1.05rem;">{tn:,}</td>
-                        <td style="background:#E8F1FC; color:#172337; font-weight:600;">{fp:,}</td>
+                        <td style="background:{COLORS["primary"]}; color:#FFFFFF; font-weight:700; font-size:1.05rem;">{tn:,}</td>
+                        <td style="background:{COLORS["light_blue"]}; color:{COLORS["text"]}; font-weight:600;">{fp:,}</td>
                     </tr>
                     <tr>
                         <td><strong>Failure (1)</strong></td>
-                        <td style="background:#FEE2E2; color:#DC5555; font-weight:600;">{fn:,}</td>
-                        <td style="background:#93C5FD; color:#172337; font-weight:700; font-size:1.05rem;">{tp:,}</td>
+                        <td style="background:{COLORS["alert_bg"]}; color:{COLORS["alert"]}; font-weight:600;">{fn:,}</td>
+                        <td style="background:#BDD4EE; color:{COLORS["text"]}; font-weight:700; font-size:1.05rem;">{tp:,}</td>
                     </tr>
                 </tbody>
             </table>
@@ -109,11 +109,40 @@ if roc_img.is_file():
 
 b_left, b_right = st.columns([1.45, 1.0])
 with b_left:
-    st.subheader("Evaluation Summary (Temporal Test)")
-    st.dataframe(
-        test_df[["model", "pr_auc", "roc_auc", "f1", "recall", "precision", "event_recall", "mean_lead_time_hours"]],
-        use_container_width=True,
-        hide_index=True,
+    best_model = test_df.loc[test_df["pr_auc"].idxmax(), "model"]
+    summary_rows = []
+    for _, r in test_df.iterrows():
+        is_best = r["model"] == best_model
+        row_cls = ' class="row-highlight"' if is_best else ""
+        badge = '<span class="pill-best">Best</span>' if is_best else ""
+        summary_rows.append(
+            f"<tr{row_cls}>"
+            f"<td>{r['model']}{badge}</td>"
+            f"<td>{float(r['pr_auc']):.3f}</td>"
+            f"<td>{float(r['roc_auc']):.3f}</td>"
+            f"<td>{float(r['f1']):.3f}</td>"
+            f"<td>{float(r['recall']):.3f}</td>"
+            f"<td>{float(r['precision']):.3f}</td>"
+            f"<td>{float(r['event_recall']):.2f}</td>"
+            f"<td>{float(r['mean_lead_time_hours']):.1f}h</td>"
+            f"</tr>"
+        )
+    st.markdown(
+        f"""
+        <div class="panel-card">
+            <div class="panel-title">Evaluation Summary (Temporal Test)</div>
+            <table class="styled-table">
+                <thead>
+                    <tr>
+                        <th>Model</th><th>PR-AUC</th><th>ROC-AUC</th><th>F1</th>
+                        <th>Recall</th><th>Precision</th><th>Event Recall</th><th>Lead Time</th>
+                    </tr>
+                </thead>
+                <tbody>{"".join(summary_rows)}</tbody>
+            </table>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
     if not holdout_df.empty:
         st.subheader("Separate 20-Machine Unseen Holdout")
