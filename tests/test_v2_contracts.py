@@ -28,16 +28,22 @@ def test_feature_schema_rejects_missing_and_forbidden():
         )
 
 
-def test_chronological_splits_require_24h_purge_gap():
-    train = pd.DataFrame({"prediction_time": pd.date_range("2015-01-01", periods=10, freq="h")})
-    bad_val = pd.DataFrame({"prediction_time": pd.date_range("2015-01-01 12:00", periods=5, freq="h")})
-    test = pd.DataFrame({"prediction_time": pd.date_range("2015-01-05", periods=5, freq="h")})
+def test_chronological_splits_strict_24h_purge_boundary():
+    train = pd.DataFrame({"prediction_time": pd.date_range("2015-01-01 00:00", periods=10, freq="h")})
+    train_end = train["prediction_time"].max()
+    test = pd.DataFrame({"prediction_time": pd.date_range("2015-01-05 00:00", periods=5, freq="h")})
 
-    with pytest.raises(ValueError, match="at least 24h after train"):
-        validate_chronological_splits(train, bad_val, test, min_gap_hours=24)
+    val_23h = pd.DataFrame({"prediction_time": [train_end + pd.Timedelta(hours=23)]})
+    val_24h = pd.DataFrame({"prediction_time": [train_end + pd.Timedelta(hours=24)]})
+    val_25h = pd.DataFrame({"prediction_time": [train_end + pd.Timedelta(hours=25)]})
 
-    good_val = pd.DataFrame({"prediction_time": pd.date_range("2015-01-03", periods=5, freq="h")})
-    validate_chronological_splits(train, good_val, test, min_gap_hours=24)
+    with pytest.raises(ValueError, match="strictly more than 24h"):
+        validate_chronological_splits(train, val_23h, test, min_gap_hours=24)
+
+    with pytest.raises(ValueError, match="strictly more than 24h"):
+        validate_chronological_splits(train, val_24h, test, min_gap_hours=24)
+
+    validate_chronological_splits(train, val_25h, test, min_gap_hours=24)
 
 
 def test_yaml_configs_contain_actual_trial_lists():
@@ -64,3 +70,25 @@ def test_artifact_save_load_and_predict_roundtrip(tmp_path):
     scores, alerts = predict_with_artifact(loaded_model, meta, X)
     assert np.allclose(scores, 0.5)
     assert alerts.tolist() == [1, 1, 1, 1]
+
+
+def test_committed_rf_artifact_and_demo_smoke():
+    model_path = Path("models/best_random_forest.joblib")
+    sample_path = Path("demo_data/sample_features.parquet")
+    assert model_path.is_file() and sample_path.is_file()
+
+    pipe, meta = load_artifact(model_path)
+    assert len(meta["feature_cols"]) == 39
+    assert meta["feature_cols"] == list(FEATURE_COLUMNS)
+
+    demo_slice = pd.read_parquet(sample_path).head(25)
+    for col in meta["feature_cols"]:
+        assert pd.api.types.is_numeric_dtype(demo_slice[col]) or pd.api.types.is_bool_dtype(demo_slice[col])
+
+    scores, alerts = predict_with_artifact(pipe, meta, demo_slice)
+    assert len(scores) == len(demo_slice) == 25
+    assert np.all(np.isfinite(scores))
+    assert np.array_equal(alerts, (scores >= float(meta["threshold"])).astype(int))
+
+    with pytest.raises(ValueError, match="missing required model features"):
+        predict_with_artifact(pipe, meta, demo_slice.drop(columns=["volt"]))
