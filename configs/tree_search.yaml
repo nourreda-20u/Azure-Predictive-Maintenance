@@ -1,0 +1,22 @@
+dataset_version: source_extract_v1
+prediction_horizon_hours: 24
+target: target
+split_strategy: global_chronological_24h_purge
+seed: 42
+primary_selection_metric: pr_auc
+
+decision_tree:
+  trials:
+    - {id: dt_01, criterion: entropy, max_depth: 4, min_samples_leaf: 50, class_weight: balanced, ccp_alpha: 0.0}
+    - {id: dt_02, criterion: entropy, max_depth: 6, min_samples_leaf: 50, class_weight: balanced, ccp_alpha: 0.0}
+    - {id: dt_03, criterion: entropy, max_depth: 8, min_samples_leaf: 50, class_weight: balanced, ccp_alpha: 0.0}
+    - {id: dt_04, criterion: entropy, max_depth: 12, min_samples_leaf: 100, class_weight: balanced, ccp_alpha: 0.0}
+    - {id: dt_05, criterion: entropy, max_depth: null, min_samples_leaf: 50, class_weight: balanced, ccp_alpha: 0.0001}
+    - {id: dt_06, criterion: entropy, max_depth: null, min_samples_leaf: 50, class_weight: balanced, ccp_alpha: 0.0005}
+    - {id: dt_07, criterion: entropy, max_depth: 8, min_samples_leaf: 50, class_weight: balanced, ccp_alpha: 0.0001}
+
+random_forest:
+  trials:
+    - {id: rf_01, n_estimators: 60, max_depth: 8, min_samples_leaf: 25, max_features: sqrt, class_weight: balanced_subsample, n_jobs: -1}
+    - {id: rf_02, n_estimators: 80, max_depth: 12, min_samples_leaf: 25, max_features: sqrt, class_weight: balanced_subsample, n_jobs: -1}
+    - {id: rf_03, n_estimators: 80, max_depth: 14, min_samples_leaf: 50, max_features: sqrt, class_weight: balanced_subsample, n_jobs: -1}

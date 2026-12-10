@@ -1,0 +1,26 @@
+dataset_version: source_extract_v1
+prediction_horizon_hours: 24
+target: target
+split_strategy: global_chronological_24h_purge
+seed: 42
+primary_selection_metric: pr_auc
+
+runtime_benchmark_sizes: [5000, 15000, 30000]
+
+linear_svm:
+  trials:
+    - {id: svm_lin_01, C: 0.01, class_weight: balanced, max_iter: 3000, dual: false}
+    - {id: svm_lin_02, C: 0.1, class_weight: balanced, max_iter: 3000, dual: false}
+    - {id: svm_lin_03, C: 1.0, class_weight: balanced, max_iter: 3000, dual: false}
+    - {id: svm_lin_04, C: 10.0, class_weight: balanced, max_iter: 3000, dual: false}
+
+rbf_nystroem_svm:
+  trials:
+    - {id: svm_nystroem_01, n_components: 200, gamma: scale, C: 1.0, class_weight: balanced, max_iter: 3000, dual: false}
+    - {id: svm_nystroem_02, n_components: 300, gamma: 0.02, C: 1.0, class_weight: balanced, max_iter: 3000, dual: false}
+    - {id: svm_nystroem_03, n_components: 300, gamma: 0.05, C: 1.0, class_weight: balanced, max_iter: 3000, dual: false}
+    - {id: svm_nystroem_04, n_components: 300, gamma: 0.02, C: 10.0, class_weight: balanced, max_iter: 3000, dual: false}
+
+exact_rbf_svc_sample:
+  trials:
+    - {id: svm_exact_rbf_25k, max_train_rows: 25000, C: 1.0, gamma: scale, class_weight: balanced}
