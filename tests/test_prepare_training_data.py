@@ -1,9 +1,7 @@
-from pathlib import Path
-
 import pandas as pd
 
 from pm.data_loader import FEATURE_COLUMNS
-from prepare_training_data import prepare_training_data
+from pm.prepare_training_data import prepare_training_data
 
 
 def test_prepare_training_data_writes_features_and_purged_manifest(tmp_path):
