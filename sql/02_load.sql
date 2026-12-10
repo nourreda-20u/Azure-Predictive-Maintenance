@@ -1,7 +1,11 @@
 USE PdM;
 GO
 
-DECLARE @path NVARCHAR(260) = N'C:\project\data\raw\';
+DECLARE @path NVARCHAR(4000) = CONVERT(NVARCHAR(4000), SESSION_CONTEXT(N'PdMRawDir'));
+IF NULLIF(LTRIM(RTRIM(@path)), N'') IS NULL
+    THROW 50001, 'Set PdMRawDir to the server-side raw CSV directory before loading.', 1;
+IF RIGHT(@path, 1) NOT IN (N'/', N'\')
+    SET @path += CASE WHEN CHARINDEX(N'\', @path) > 0 THEN N'\' ELSE N'/' END;
 DECLARE @sql  NVARCHAR(MAX);
 
 DECLARE @t TABLE (tbl SYSNAME);
@@ -14,7 +18,7 @@ WHILE @@FETCH_STATUS = 0
 BEGIN
     SET @sql = N'TRUNCATE TABLE dbo.' + QUOTENAME(@name) + N';
                  BULK INSERT dbo.' + QUOTENAME(@name) + N'
-                 FROM ''' + @path + @name + N'.csv''
+                 FROM ''' + REPLACE(@path, N'''', N'''''') + @name + N'.csv''
                  WITH (FORMAT = ''CSV'', FIRSTROW = 2, FIELDTERMINATOR = '','', TABLOCK);';
     EXEC sp_executesql @sql;
     FETCH NEXT FROM c INTO @name;
