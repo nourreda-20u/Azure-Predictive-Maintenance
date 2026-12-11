@@ -15,6 +15,8 @@ Predicts whether industrial equipment will experience an **any-component failure
 
 [**Launch Live Dashboard**](https://azure-predictive-maintenance.streamlit.app/) · [**Full Evaluation Report**](reports/final_evaluation.md) · [**Unseen-Machine Holdout**](reports/machine_holdout_evaluation.md) · [**SQL Pipeline**](sql/README.md)
 
+**Try the dashboard.** Explore seven days of historical readings from 100 machines. Pick an hour in **Executive Overview**, inspect a high-risk machine’s sensor trends in **Machine Details**, then open **Maintenance Alerts** to review the inspection queue.
+
 </div>
 
 ---
@@ -24,8 +26,8 @@ Predicts whether industrial equipment will experience an **any-component failure
 - **Point-in-Time SQL Feature Engineering:** T-SQL view (`vw_pit_features`) constructs **39 strictly causal features** (rolling 24h sensor statistics, 24h error counts, and hours since last component maintenance) using only history available at or before prediction instant `T`.
 - **Leakage-Safe Temporal Validation:** Chronological **70 / 15 / 15** train / validation / test split with a **strict >24-hour purge gap** matching the `(T, T + 24h]` label horizon — eliminating boundary label leakage.
 - **Unseen-Machine Generalization:** Separate **80-dev / 20-held-out-machine** experiment validates performance on equipment never seen during training (`97.73%` PR-AUC, `100%` event recall).
-- **Event-Level Early Warning Metrics:** Evaluated beyond row-level classification using **Event Recall (`100%`)**, **Mean Warning Lead Time (`22.81h`)**, and **False Alerts per 1,000 Operating Hours (`0.93`)**.
-- **Production-Grade ML Engineering:** YAML-driven experiments, versioned `joblib` + JSON feature-contract artifacts, **35 automated `pytest` tests** (data contracts, leakage guards, inference parity, 6-page Streamlit reactivity), and dual-Python GitHub Actions CI.
+- **Event-Level Early Warning Metrics:** Evaluated beyond row-level classification using **Event Recall (`100%`)**, **Mean Warning Lead Time (`22.81h`)**, and **False-alert machine-hours per 1,000 machine-hours (`0.93`)**.
+- **Training and inference checks:** YAML-driven experiments, versioned `joblib` + JSON feature-contract artifacts, automated `pytest` checks (data contracts, leakage guards, inference parity, 6-page Streamlit reactivity), and dual-Python GitHub Actions CI.
 
 ---
 
@@ -35,12 +37,16 @@ All thresholds are frozen on the validation split and evaluated once on the unto
 
 ### Temporal Test Split (100 Machines)
 
-| Model | Frozen Thr | PR-AUC | ROC-AUC | F1 | Precision | Recall | Event Recall | Mean Lead Time | False Alerts / 1k h |
+| Model | Frozen Thr | PR-AUC | ROC-AUC | F1 | Precision | Recall | Event Recall | Mean Lead Time | False-alert machine-hours / 1k machine-hours |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **Random Forest (`rf_02`)** ⭐ | `0.7220` | **0.9847** | **0.9997** | **0.9515** | **0.9513** | **0.9517** | **100%** (102/102) | **22.81 h** | **0.93** |
 | Decision Tree (`dt_04`) | `0.9626` | 0.9681 | 0.9921 | 0.9257 | 0.9044 | 0.9480 | 100% (102/102) | 22.93 h | 1.92 |
 | SVM (`svm_nystroem_04`) | `0.7879` | 0.8960 | 0.9975 | 0.8776 | 0.8638 | 0.8919 | 100% (102/102) | 22.63 h | 2.69 |
 | Dummy (Most Frequent) | `0.0000` | 0.0191 | 0.5000 | 0.0375 | 0.0191 | 1.0000 | 100% (102/102) | 23.76 h | 980.87 |
+
+**Why Random Forest?** All four models flagged all 102 failures. Random Forest gave an average of 22.81 hours of warning with 0.93 false-alert machine-hours per 1,000 machine-hours, compared with 980.87 for the dummy baseline. Each hour that a machine stays in false alert counts separately.
+
+**What to expect on a rerun.** The table reports the published temporal test (126,700 machine-hours). The current preparation code computes split cutoffs after excluding rows without a complete label window and applies a strict gap greater than 24 hours. The verified rerun had 128,700 test machine-hours and Random Forest test PR-AUC of 0.9845, compared with 0.9847 in the published evaluation. [Split counts and rerun results](https://github.com/nourreda-20u/Azure-Predictive-Maintenance/pull/18)
 
 ### Separate 20-Machine Unseen Holdout (80 Dev / 20 Held-Out)
 
@@ -140,10 +146,10 @@ Raw and full processed training datasets are intentionally excluded from Git to 
 
 ## Quality Assurance & CI
 
-GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs two automated jobs on every push and pull request:
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs two automated jobs on pushes to `main` and pull requests targeting `main`. [Latest CI runs](https://github.com/nourreda-20u/Azure-Predictive-Maintenance/actions/workflows/ci.yml)
 
 - **`test` (Python 3.11):** Ruff linting + core data contract, leakage-prevention, and evaluation tests.
-- **`app-runtime` (Python 3.12):** Pinned `requirements.txt` verification + full **35-test** suite including inference parity and live `AppTest` interactivity checks across all 6 Streamlit pages.
+- **`app-runtime` (Python 3.12):** Pinned `requirements.txt` verification + full test suite including inference parity and live `AppTest` interactivity checks across all 6 Streamlit pages.
 
 ```bash
 ruff check src tests app.py pages dashboard
